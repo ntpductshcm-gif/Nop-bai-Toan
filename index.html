@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cổng Nộp Bài Làm Học Sinh</title>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --radius: 16px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+      color: #fff;
+      padding: 18px 16px 22px;
+      box-shadow: 0 4px 16px rgba(30, 58, 138, 0.25);
+    }
+    .topbar-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      opacity: 0.88;
+    }
+    .teacher-link {
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      white-space: nowrap;
+    }
+    .teacher-link:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .container {
+      max-width: 760px;
+      margin: -10px auto 0;
+      padding: 0 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #0f172a;
+    }
+    .step-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+    .req { color: var(--danger); }
+
+    select, input[type="text"], textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 16px; /* Ngăn zoom tự động trên iOS */
+      padding: 11px 13px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      background: #fff;
+      color: var(--text);
+      transition: border-color 0.15s, box-shadow 0.15s;
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    textarea {
+      min-height: 130px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .assign-box {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+    .assign-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .pill-blue { background: #dbeafe; color: #1e40af; }
+    .pill-green { background: #dcfce7; color: #166534; }
+    .pill-amber { background: #fef3c7; color: #92400e; }
+    .pill-red { background: #fee2e2; color: #991b1b; }
+    .pill-slate { background: #e2e8f0; color: #334155; }
+
+    .assign-desc {
+      font-size: 0.92rem;
+      color: #334155;
+      white-space: pre-wrap;
+      margin: 6px 0 0;
+    }
+
+    /* Student status banner */
+    .status-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      border: 1px solid transparent;
+    }
+    .status-banner.info { background: var(--primary-soft); border-color: #bfdbfe; color: #1e3a8a; }
+    .status-banner.success { background: var(--success-soft); border-color: #bbf7d0; color: #14532d; }
+    .status-banner.warning { background: var(--warning-soft); border-color: #fde68a; color: #78350f; }
+    .status-banner.danger { background: var(--danger-soft); border-color: #fecaca; color: #7f1d1d; }
+
+    /* Searchable student picker */
+    .student-search-wrap { position: relative; }
+    .student-dropdown {
+      margin-top: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+    .student-item {
+      padding: 10px 13px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+    }
+    .student-item:last-child { border-bottom: none; }
+    .student-item:hover, .student-item.active { background: #eff6ff; color: var(--primary-dark); font-weight: 600; }
+    .toggle-manual {
+      margin-top: 6px;
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 0;
+      text-decoration: underline;
+    }
+
+    /* Upload area */
+    .upload-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 500px) {
+      .upload-actions { grid-template-columns: 1fr; }
+    }
+    .btn-upload {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 14px;
+      border-radius: 12px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1.5px dashed #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+      transition: all 0.15s;
+    }
+    .btn-upload:hover { background: #dbeafe; border-color: #3b82f6; }
+    .btn-upload.camera {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #15803d;
+    }
+    .btn-upload.camera:hover { background: #dcfce7; }
+
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      background: #f8fafc;
+      transition: all 0.15s;
+    }
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: #eff6ff;
+      color: var(--primary-dark);
+    }
+
+    .quality-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .quality-row select {
+      width: auto;
+      font-size: 0.82rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .preview-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+    }
+    .preview-thumb-wrap {
+      position: relative;
+      height: 140px;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .preview-thumb-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .page-tag {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .size-tag {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #e2e8f0;
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .preview-tools {
+      display: flex;
+      border-top: 1px solid var(--border);
+    }
+    .preview-tools button {
+      flex: 1;
+      border: none;
+      background: #fff;
+      padding: 7px 4px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      color: #334155;
+      border-right: 1px solid var(--border);
+    }
+    .preview-tools button:last-child { border-right: none; color: var(--danger); }
+    .preview-tools button:hover { background: #f1f5f9; }
+
+    /* Submit button */
+    .btn-primary {
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.3);
+      transition: transform 0.1s, opacity 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+
+    .btn-secondary {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: #f8fafc; }
+
+    /* Progress & Receipt */
+    .progress-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+    }
+    .progress-bar-bg {
+      height: 10px;
+      background: #dbeafe;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 6px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    .receipt-card {
+      text-align: center;
+      padding: 28px 18px;
+    }
+    .receipt-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #dcfce7;
+      color: #16a34a;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+    }
+    .receipt-table {
+      text-align: left;
+      margin: 18px auto;
+      max-width: 460px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 0.9rem;
+    }
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+    .receipt-row:last-child { border-bottom: none; }
+
+    /* Modal / Lightbox */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-img-wrap {
+      max-width: 95vw;
+      max-height: 90vh;
+      position: relative;
+      text-align: center;
+    }
+    .modal-img-wrap img {
+      max-width: 100%;
+      max-height: 82vh;
+      border-radius: 10px;
+      background: #fff;
+    }
+    .modal-close {
+      margin-top: 10px;
+      padding: 8px 20px;
+      border-radius: 999px;
+      border: none;
+      background: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .config-box {
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="systemTitle">Hệ Thống Thu Bài Làm Học Sinh</h1>
+          <p id="systemSub">Chụp ảnh bài viết tay hoặc nhập câu trả lời trực tuyến</p>
+        </div>
+      </div>
+      <a href="giaovien.html" class="teacher-link">Giáo viên</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hộp nhập API nếu chưa cấu hình config.js -->
+    <div id="apiSetupBox" class="config-box hidden">
+      <strong>Chưa kết nối máy chủ Google Sheets</strong>
+      <p class="muted" style="margin: 6px 0 10px;">
+        Thầy/Cô hãy dán đường link Web App (<code>.../exec</code>) từ Google Apps Script vào đây để dùng thử ngay, hoặc dán cố định vào file <code>config.js</code>.
+      </p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="text" id="manualApiInput" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:220px;" />
+        <button type="button" class="btn-secondary" onclick="saveManualApi()">Kết nối</button>
+      </div>
+    </div>
+
+    <!-- Loading state -->
+    <div id="loadingCard" class="card" style="text-align:center; padding:32px;">
+      <p style="margin:0; font-weight:600;">Đang tải danh sách bài tập &amp; lớp học...</p>
+      <p class="muted" style="margin:6px 0 0;">Vui lòng chờ trong giây lát</p>
+    </div>
+
+    <!-- Error state -->
+    <div id="errorCard" class="card hidden" style="border-color:#fecaca; background:#fef2f2;">
+      <strong style="color:#991b1b;">Không tải được dữ liệu hệ thống</strong>
+      <p id="errorMsg" class="muted" style="color:#7f1d1d; margin:6px 0 12px;"></p>
+      <button type="button" class="btn-secondary" onclick="loadPublicData()">Thử tải lại</button>
+    </div>
+
+    <!-- Form nộp bài chính -->
+    <form id="submitForm" class="hidden" onsubmit="handleSubmit(event)">
+      <!-- BƯỚC 1: CHỌN BÀI TẬP -->
+      <section class="card">
+        <h2 class="card-title"><span class="step-badge">1</span> Chọn bài tập cần nộp</h2>
+        <label class="field-label" for="assignmentSelect">Bài tập / Đợt nộp <span class="req">*</span></label>
+        <select id="assignmentSelect" required onchange="onAssignmentChange()"></select>
+
+        <div id="assignmentDetail" class="assign-box hidden">
+          <div id="assignmentMeta" class="assign-meta"></div>
+          <p id="assignmentDesc" class="assign-desc"></p>
+          <div id="assignmentLinkWrap" class="hidden" style="margin-top:10px;">
+            <a id="assignmentLink" href="#" target="_blank" rel="noopener" class="btn-secondary" style="display:inline-block; text-decoration:none; font-size:0.84rem; padding:7px 12px;">
+              Mở đề bài / Tài liệu đính kèm
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- BƯỚC 2: THÔNG TIN HỌC SINH -->
+      <section class="card">
+        <h2 class="card-title"><span class="step-badge">2</span> Thông tin học sinh</h2>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="classSelect">Lớp <span class="req">*</span></label>
+            <select id="classSelect" required onchange="onClassChange()"></select>
+            <input type="text" id="manualClassInput" class="hidden" placeholder="Nhập tên lớp (VD: 9A1)" style="margin-top:8px;" oninput="scheduleStatusCheck()" />
+          </div>
+          <div>
+            <label class="field-label" for="studentSearchInput">Họ và tên <span class="req">*</span></label>
+            <div id="studentPickerWrap" class="student-search-wrap">
+              <input type="text" id="studentSearchInput" placeholder="Gõ để tìm hoặc bấm chọn tên..." autocomplete="off"
+                     onfocus="showStudentList()" oninput="filterStudentList()" />
+              <div id="studentDropdown" class="student-dropdown hidden"></div>
+            </div>
+            <input type="text" id="manualNameInput" class="hidden" placeholder="Nhập đầy đủ họ và tên" oninput="scheduleStatusCheck()" />
+            <button type="button" id="toggleManualNameBtn" class="toggle-manual hidden" onclick="toggleManualNameMode()">
+              Không thấy tên trong danh sách? Tự nhập họ tên
+            </button>
+          </div>
+        </div>
+
+        <div id="studentStatusBanner" class="status-banner info hidden"></div>
+      </section>
+
+      <!-- BƯỚC 3: NỘI DUNG BÀI LÀM -->
+      <section class="card" id="workSection">
+        <h2 class="card-title"><span class="step-badge">3</span> Gửi bài làm của em</h2>
+
+        <!-- Ảnh bài viết tay -->
+        <div id="imageSection">
+          <label class="field-label">
+            Ảnh chụp bài làm viết tay <span id="imageReqBadge" class="muted">(Tuỳ chọn)</span>
+          </label>
+          <div class="upload-actions">
+            <label class="btn-upload camera">
+              <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+              Chụp ảnh ngay
+              <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFilesSelected(this.files); this.value='';" />
+            </label>
+
+            <label class="btn-upload">
+              <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Chọn nhiều ảnh (JPG/PNG)
+              <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" onchange="handleFilesSelected(this.files); this.value='';" />
+            </label>
+          </div>
+
+          <div id="dropzone" class="dropzone">
+            Kéo thả ảnh vào đây hoặc nhấn <strong>Ctrl+V</strong> để dán ảnh chụp màn hình (tối đa <span id="maxFilesText">12</span> ảnh).
+          </div>
+
+          <div class="quality-row">
+            <span>Chất lượng xử lý ảnh:</span>
+            <select id="qualitySelect">
+              <option value="1800|0.84" selected>Tiêu chuẩn (Rõ chữ, gửi nhanh)</option>
+              <option value="2400|0.90">Siêu nét (Dùng cho chữ viết nhỏ)</option>
+              <option value="1280|0.76">Tiết kiệm 3G/4G</option>
+            </select>
+          </div>
+
+          <div id="previewGrid" class="preview-grid"></div>
+        </div>
+
+        <!-- Văn bản trả lời -->
+        <div id="textSection" style="margin-top:18px;">
+          <label class="field-label" for="textAnswer">
+            Nhập câu trả lời / Lời giải trực tiếp <span id="textReqBadge" class="muted">(Tuỳ chọn)</span>
+          </label>
+          <textarea id="textAnswer" placeholder="Em có thể gõ đáp án, lời giải hoặc ghi chú gửi thầy/cô tại đây..." oninput="updateCharCount()"></textarea>
+          <div class="muted" style="text-align:right; margin-top:4px;"><span id="charCount">0</span> ký tự</div>
+        </div>
+      </section>
+
+      <!-- NÚT NỘP BÀI -->
+      <section class="card">
+        <button type="submit" id="submitBtn" class="btn-primary">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Nộp Bài Làm Ngay
+        </button>
+
+        <div id="progressBox" class="progress-box hidden">
+          <div style="display:flex; justify-content:space-between; font-size:0.88rem; font-weight:600; color:#1e3a8a;">
+            <span id="progressLabel">Đang chuẩn bị...</span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="progressBarFill" class="progress-bar-fill"></div>
+          </div>
+          <div class="muted" style="font-size:0.8rem;">Vui lòng giữ nguyên trang cho đến khi hệ thống báo nộp thành công.</div>
+        </div>
+      </section>
+    </form>
+
+    <!-- Biên nhận nộp bài thành công -->
+    <section id="receiptCard" class="card receipt-card hidden">
+      <div class="receipt-icon">✓</div>
+      <h2 style="margin:0 0 6px; color:#15803d;">Nộp Bài Thành Công!</h2>
+      <p class="muted" style="margin:0;">Bài làm của em đã được lưu tự động vào hệ thống của giáo viên.</p>
+      <div id="receiptTable" class="receipt-table"></div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px;">
+        <button type="button" class="btn-secondary" onclick="resetForAnotherSubmission()">Nộp bài khác / Xem trạng thái</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lightbox xem ảnh -->
+  <div id="imgModal" class="modal-backdrop" onclick="closeImgModal()">
+    <div class="modal-img-wrap" onclick="event.stopPropagation()">
+      <img id="modalImg" src="" alt="Xem trước ảnh bài làm" />
+      <div>
+        <button type="button" class="modal-close" onclick="closeImgModal()">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===================== STATE & CONFIG =====================
+    let API_URL = "";
+    let PUBLIC_DATA = { assignments: [], classes: {}, serverNowISO: "" };
+    let SELECTED_IMAGES = []; // { id, dataUrl, mimeType, sizeKB }
+    let MANUAL_NAME_MODE = false;
+    let STATUS_TIMER = null;
+    let CURRENT_STUDENT_STATUS = null;
+
+    function resolveApiUrl() {
+      const qs = new URLSearchParams(window.location.search);
+      const fromQuery = qs.get("api");
+      if (fromQuery && fromQuery.startsWith("http")) {
+        localStorage.setItem("STUDENT_SUBMIT_API_URL", fromQuery.trim());
+        return fromQuery.trim();
+      }
+      const cfgUrl = (window.SYSTEM_CONFIG && window.SYSTEM_CONFIG.WEB_APP_URL) || "";
+      if (cfgUrl.trim()) return cfgUrl.trim();
+      return (localStorage.getItem("STUDENT_SUBMIT_API_URL") || "").trim();
+    }
+
+    function saveManualApi() {
+      const val = document.getElementById("manualApiInput").value.trim();
+      if (!val.startsWith("http")) {
+        alert("Đường link Web App phải bắt đầu bằng https://");
+        return;
+      }
+      localStorage.setItem("STUDENT_SUBMIT_API_URL", val);
+      API_URL = val;
+      document.getElementById("apiSetupBox").classList.add("hidden");
+      loadPublicData();
+    }
+
+    // ===================== INIT & DATA FETCH =====================
+    window.addEventListener("DOMContentLoaded", () => {
+      const maxFiles = (window.SYSTEM_CONFIG && window.SYSTEM_CONFIG.MAX_FILES_PER_SUBMIT) || 12;
+      document.getElementById("maxFilesText").textContent = maxFiles;
+      if (window.SYSTEM_CONFIG && window.SYSTEM_CONFIG.SYSTEM_NAME) {
+        document.getElementById("systemTitle").textContent = window.SYSTEM_CONFIG.SYSTEM_NAME;
+        document.title = window.SYSTEM_CONFIG.SYSTEM_NAME;
+      }
+
+      setupDropAndPaste();
+
+      // Đóng dropdown tên học sinh khi bấm ra ngoài
+      document.addEventListener("click", (e) => {
+        const wrap = document.getElementById("studentPickerWrap");
+        if (wrap && !wrap.contains(e.target)) {
+          document.getElementById("studentDropdown").classList.add("hidden");
+        }
+      });
+
+      API_URL = resolveApiUrl();
+      if (!API_URL) {
+        document.getElementById("loadingCard").classList.add("hidden");
+        document.getElementById("apiSetupBox").classList.remove("hidden");
+        return;
+      }
+      loadPublicData();
+    });
+
+    async function apiGet(params) {
+      const url = new URL(API_URL);
+      Object.keys(params).forEach((k) => url.searchParams.set(k, params[k]));
+      const res = await fetch(url.toString(), { method: "GET", redirect: "follow" });
+      if (!res.ok) throw new Error("Lỗi máy chủ HTTP " + res.status);
+      return await res.json();
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        redirect: "follow",
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error("Lỗi máy chủ HTTP " + res.status);
+      return await res.json();
+    }
+
+    async function loadPublicData() {
+      const loading = document.getElementById("loadingCard");
+      const errCard = document.getElementById("errorCard");
+      const form = document.getElementById("submitForm");
+
+      loading.classList.remove("hidden");
+      errCard.classList.add("hidden");
+      form.classList.add("hidden");
+
+      try {
+        const data = await apiGet({ action: "getPublicData" });
+        if (!data.ok) throw new Error(data.error || "Không đọc được dữ liệu");
+
+        PUBLIC_DATA = data;
+        if (data.systemName) {
+          document.getElementById("systemTitle").textContent = data.systemName;
+          document.title = data.systemName;
+        }
+
+        renderAssignments();
+        loading.classList.add("hidden");
+        form.classList.remove("hidden");
+      } catch (err) {
+        loading.classList.add("hidden");
+        document.getElementById("errorMsg").textContent = err.message || String(err);
+        errCard.classList.remove("hidden");
+      }
+    }
+
+    // ===================== ASSIGNMENTS & CLASSES =====================
+    function renderAssignments() {
+      const sel = document.getElementById("assignmentSelect");
+      sel.innerHTML = "";
+      const list = PUBLIC_DATA.assignments || [];
+
+      if (list.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "-- Hiện chưa có bài tập nào đang mở --";
+        sel.appendChild(opt);
+        document.getElementById("assignmentDetail").classList.add("hidden");
+        document.getElementById("submitBtn").disabled = true;
+        return;
+      }
+
+      const qs = new URLSearchParams(window.location.search);
+      const targetBt = (qs.get("bt") || "").trim();
+
+      list.forEach((a) => {
+        const opt = document.createElement("option");
+        opt.value = a.maBaiTap;
+        const prefix = a.monHoc ? `[${a.monHoc}] ` : "";
+        const statusTag = a.trangThai !== "DANG_MO" ? " (Đã đóng)" : "";
+        opt.textContent = `${prefix}${a.tieuDe}${statusTag}`;
+        sel.appendChild(opt);
+      });
+
+      if (targetBt && list.some((a) => a.maBaiTap === targetBt)) {
+        sel.value = targetBt;
+      } else {
+        const firstOpen = list.find((a) => a.trangThai === "DANG_MO");
+        if (firstOpen) sel.value = firstOpen.maBaiTap;
+      }
+
+      onAssignmentChange();
+    }
+
+    function getSelectedAssignment() {
+      const id = document.getElementById("assignmentSelect").value;
+      return (PUBLIC_DATA.assignments || []).find((a) => a.maBaiTap === id) || null;
+    }
+
+    function onAssignmentChange() {
+      const bt = getSelectedAssignment();
+      const detail = document.getElementById("assignmentDetail");
+      if (!bt) {
+        detail.classList.add("hidden");
+        return;
+      }
+
+      detail.classList.remove("hidden");
+      const meta = document.getElementById("assignmentMeta");
+      meta.innerHTML = "";
+
+      if (bt.monHoc) meta.appendChild(makePill(bt.monHoc, "pill-blue"));
+      meta.appendChild(makePill(`Lớp: ${bt.lopApDung || "Tất cả"}`, "pill-slate"));
+
+      const now = new Date();
+      const openDate = parseLocalIso(bt.thoiGianMo);
+      const deadlineDate = parseLocalIso(bt.hanNop);
+
+      let canSubmit = bt.trangThai === "DANG_MO";
+      let timePillText = "";
+      let timePillClass = "pill-green";
+
+      if (bt.trangThai !== "DANG_MO") {
+        timePillText = "Bài tập đã đóng";
+        timePillClass = "pill-red";
+      } else if (openDate && now < openDate) {
+        timePillText = `Chưa mở (mở lúc ${formatDateDisplay(openDate)})`;
+        timePillClass = "pill-amber";
+        canSubmit = false;
+      } else if (deadlineDate) {
+        const diffMs = deadlineDate - now;
+        if (diffMs < 0) {
+          if (bt.choPhepNopMuon === "CO") {
+            timePillText = `Quá hạn (${formatDateDisplay(deadlineDate)}) - Vẫn cho nộp muộn`;
+            timePillClass = "pill-amber";
+          } else {
+            timePillText = `Đã hết hạn (${formatDateDisplay(deadlineDate)})`;
+            timePillClass = "pill-red";
+            canSubmit = false;
+          }
+        } else {
+          const hrs = Math.floor(diffMs / 3600000);
+          const mins = Math.floor((diffMs % 3600000) / 60000);
+          const remain = hrs >= 24 ? `còn ${Math.floor(hrs / 24)} ngày` : `còn ${hrs}g ${mins}p`;
+          timePillText = `Hạn nộp: ${formatDateDisplay(deadlineDate)} (${remain})`;
+          timePillClass = hrs < 3 ? "pill-amber" : "pill-green";
+        }
+      } else {
+        timePillText = "Đang mở (Không giới hạn hạn nộp)";
+      }
+
+      meta.appendChild(makePill(timePillText, timePillClass));
+
+      document.getElementById("assignmentDesc").textContent = bt.moTa || "Không có ghi chú thêm.";
+
+      const linkWrap = document.getElementById("assignmentLinkWrap");
+      if (bt.linkDeBai) {
+        document.getElementById("assignmentLink").href = bt.linkDeBai;
+        linkWrap.classList.remove("hidden");
+      } else {
+        linkWrap.classList.add("hidden");
+      }
+
+      // Yêu cầu ảnh & văn bản
+      const imgSec = document.getElementById("imageSection");
+      const txtSec = document.getElementById("textSection");
+      const imgBadge = document.getElementById("imageReqBadge");
+      const txtBadge = document.getElementById("textReqBadge");
+
+      if (bt.yeuCauAnh === "KHONG") {
+        imgSec.classList.add("hidden");
+      } else {
+        imgSec.classList.remove("hidden");
+        imgBadge.textContent = bt.yeuCauAnh === "CO" ? "(Bắt buộc)" : "(Tuỳ chọn)";
+        imgBadge.style.color = bt.yeuCauAnh === "CO" ? "#dc2626" : "";
+      }
+
+      if (bt.yeuCauVanBan === "KHONG") {
+        txtSec.classList.add("hidden");
+      } else {
+        txtSec.classList.remove("hidden");
+        txtBadge.textContent = bt.yeuCauVanBan === "CO" ? "(Bắt buộc)" : "(Tuỳ chọn)";
+        txtBadge.style.color = bt.yeuCauVanBan === "CO" ? "#dc2626" : "";
+      }
+
+      document.getElementById("submitBtn").disabled = !canSubmit;
+      renderClassDropdown(bt);
+    }
+
+    function makePill(text, cls) {
+      const span = document.createElement("span");
+      span.className = "pill " + cls;
+      span.textContent = text;
+      return span;
+    }
+
+    function renderClassDropdown(bt) {
+      const sel = document.getElementById("classSelect");
+      const allClasses = Object.keys(PUBLIC_DATA.classes || {});
+      let filtered = allClasses;
+
+      if (bt && bt.lopApDung && bt.lopApDung.toLowerCase() !== "tất cả" && bt.lopApDung.toLowerCase() !== "all") {
+        const allowed = bt.lopApDung.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+        const matched = allClasses.filter((c) => allowed.includes(c.toLowerCase()));
+        // Thêm cả các lớp giáo viên ghi trong LopApDung dù chưa nhập danh sách HS
+        allowed.forEach((al) => {
+          if (!matched.some((m) => m.toLowerCase() === al)) {
+            const orig = bt.lopApDung.split(",").find((x) => x.trim().toLowerCase() === al);
+            if (orig) matched.push(orig.trim());
+          }
+        });
+        filtered = matched;
+      }
+
+      const prevSaved = localStorage.getItem("LAST_STUDENT_CLASS") || "";
+      sel.innerHTML = "";
+
+      if (filtered.length > 0) {
+        const def = document.createElement("option");
+        def.value = "";
+        def.textContent = "-- Chọn lớp --";
+        sel.appendChild(def);
+
+        filtered.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = c;
+          sel.appendChild(opt);
+        });
+      }
+
+      const customOpt = document.createElement("option");
+      customOpt.value = "__CUSTOM__";
+      customOpt.textContent = "+ Tự nhập tên lớp khác";
+      sel.appendChild(customOpt);
+
+      if (prevSaved && filtered.includes(prevSaved)) {
+        sel.value = prevSaved;
+      } else if (filtered.length === 1) {
+        sel.value = filtered[0];
+      }
+
+      onClassChange();
+    }
+
+    function onClassChange() {
+      const clsVal = document.getElementById("classSelect").value;
+      const manualCls = document.getElementById("manualClassInput");
+      const pickerWrap = document.getElementById("studentPickerWrap");
+      const manualName = document.getElementById("manualNameInput");
+      const toggleBtn = document.getElementById("toggleManualNameBtn");
+
+      if (clsVal === "__CUSTOM__") {
+        manualCls.classList.remove("hidden");
+        MANUAL_NAME_MODE = true;
+        pickerWrap.classList.add("hidden");
+        manualName.classList.remove("hidden");
+        toggleBtn.classList.add("hidden");
+        scheduleStatusCheck();
+        return;
+      }
+
+      manualCls.classList.add("hidden");
+      const roster = (PUBLIC_DATA.classes && PUBLIC_DATA.classes[clsVal]) || [];
+
+      if (roster.length > 0) {
+        MANUAL_NAME_MODE = false;
+        pickerWrap.classList.remove("hidden");
+        manualName.classList.add("hidden");
+        toggleBtn.classList.remove("hidden");
+        toggleBtn.textContent = "Không thấy tên trong danh sách? Tự nhập họ tên";
+
+        const savedName = localStorage.getItem("LAST_STUDENT_NAME") || "";
+        const searchInput = document.getElementById("studentSearchInput");
+        if (savedName && roster.includes(savedName)) {
+          searchInput.value = savedName;
+        } else {
+          searchInput.value = "";
+        }
+        filterStudentList(false);
+      } else {
+        MANUAL_NAME_MODE = true;
+        pickerWrap.classList.add("hidden");
+        manualName.classList.remove("hidden");
+        toggleBtn.classList.add("hidden");
+        const savedName = localStorage.getItem("LAST_STUDENT_NAME") || "";
+        if (savedName && !manualName.value) manualName.value = savedName;
+      }
+
+      scheduleStatusCheck();
+    }
+
+    function toggleManualNameMode() {
+      MANUAL_NAME_MODE = !MANUAL_NAME_MODE;
+      const pickerWrap = document.getElementById("studentPickerWrap");
+      const manualName = document.getElementById("manualNameInput");
+      const toggleBtn = document.getElementById("toggleManualNameBtn");
+
+      if (MANUAL_NAME_MODE) {
+        pickerWrap.classList.add("hidden");
+        manualName.classList.remove("hidden");
+        toggleBtn.textContent = "Quay lại chọn từ danh sách lớp";
+        manualName.focus();
+      } else {
+        pickerWrap.classList.remove("hidden");
+        manualName.classList.add("hidden");
+        toggleBtn.textContent = "Không thấy tên trong danh sách? Tự nhập họ tên";
+      }
+      scheduleStatusCheck();
+    }
+
+    function showStudentList() {
+      filterStudentList(true);
+    }
+
+    function filterStudentList(openDrop = true) {
+      const clsVal = document.getElementById("classSelect").value;
+      const roster = (PUBLIC_DATA.classes && PUBLIC_DATA.classes[clsVal]) || [];
+      const query = document.getElementById("studentSearchInput").value.trim().toLowerCase();
+      const dd = document.getElementById("studentDropdown");
+      dd.innerHTML = "";
+
+      const matched = roster.filter((name) => !query || name.toLowerCase().includes(query));
+      if (matched.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "student-item";
+        empty.style.color = "#64748b";
+        empty.textContent = "Không tìm thấy tên phù hợp. Em có thể bấm 'Tự nhập họ tên' bên dưới.";
+        dd.appendChild(empty);
+      } else {
+        matched.forEach((name) => {
+          const item = document.createElement("div");
+          item.className = "student-item";
+          item.textContent = name;
+          item.onclick = () => {
+            document.getElementById("studentSearchInput").value = name;
+            dd.classList.add("hidden");
+            scheduleStatusCheck();
+          };
+          dd.appendChild(item);
+        });
+      }
+
+      if (openDrop) dd.classList.remove("hidden");
+      scheduleStatusCheck();
+    }
+
+    function getStudentIdentity() {
+      const clsSel = document.getElementById("classSelect").value;
+      const lop = clsSel === "__CUSTOM__"
+        ? document.getElementById("manualClassInput").value.trim()
+        : clsSel;
+      const hoTen = MANUAL_NAME_MODE
+        ? document.getElementById("manualNameInput").value.trim()
+        : document.getElementById("studentSearchInput").value.trim();
+      return { lop, hoTen };
+    }
+
+    // ===================== CHECK PREVIOUS SUBMISSION =====================
+    function scheduleStatusCheck() {
+      clearTimeout(STATUS_TIMER);
+      STATUS_TIMER = setTimeout(checkStudentStatusNow, 350);
+    }
+
+    async function checkStudentStatusNow() {
+      const bt = getSelectedAssignment();
+      const { lop, hoTen } = getStudentIdentity();
+      const banner = document.getElementById("studentStatusBanner");
+      CURRENT_STUDENT_STATUS = null;
+
+      if (!bt || !lop || !hoTen || hoTen.length < 2) {
+        banner.classList.add("hidden");
+        return;
+      }
+
+      try {
+        const res = await apiGet({
+          action: "checkStudentStatus",
+          maBaiTap: bt.maBaiTap,
+          lop: lop,
+          hoTen: hoTen
+        });
+        if (!res.ok) return;
+
+        banner.classList.remove("hidden", "info", "success", "warning", "danger");
+        if (!res.found) {
+          banner.classList.add("info");
+          banner.innerHTML = `<strong>Trạng thái:</strong> Em chưa nộp bài tập này.`;
+          return;
+        }
+
+        CURRENT_STUDENT_STATUS = res;
+        const l = res.latest;
+        const canResubmit = bt.choPhepNopLai === "CO";
+        banner.classList.add(canResubmit ? "success" : "warning");
+
+        let html = `<div><strong>Đã nộp (${res.count} lần)</strong> — Lần gần nhất: <strong>${escapeHtml(l.thoiGianNop)}</strong> (${escapeHtml(l.trangThaiNop)}, ${l.soAnh} ảnh)</div>`;
+        if (l.trangThaiCham === "Đã chấm" || l.diem !== "" || l.nhanXet !== "") {
+          html += `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(0,0,0,0.15);">
+            <strong>Kết quả chấm:</strong> Điểm: <strong style="color:#1d4ed8; font-size:1rem;">${escapeHtml(l.diem || "Chưa có")}</strong>
+            ${l.nhanXet ? ` | Nhận xét: <em>${escapeHtml(l.nhanXet)}</em>` : ""}
+          </div>`;
+        } else {
+          html += `<div class="muted" style="margin-top:3px;">Giáo viên chưa chấm bài này.</div>`;
+        }
+        if (!canResubmit) {
+          html += `<div style="margin-top:6px; color:#991b1b; font-weight:600;">Bài tập này không cho phép nộp lại.</div>`;
+        } else {
+          html += `<div style="margin-top:4px; font-size:0.82rem;">Nếu cần bổ sung, em có thể gửi nộp lại bên dưới.</div>`;
+        }
+        banner.innerHTML = html;
+      } catch (err) {
+        // Bỏ qua lỗi mạng nhẹ khi kiểm tra trạng thái
+      }
+    }
+
+    // ===================== IMAGE HANDLING & COMPRESSION =====================
+    function setupDropAndPaste() {
+      const dz = document.getElementById("dropzone");
+      ["dragenter", "dragover"].forEach((ev) => {
+        dz.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dz.classList.add("dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach((ev) => {
+        dz.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dz.classList.remove("dragover");
+        });
+      });
+      dz.addEventListener("drop", (e) => {
+        if (e.dataTransfer && e.dataTransfer.files) {
+          handleFilesSelected(e.dataTransfer.files);
+        }
+      });
+
+      document.addEventListener("paste", (e) => {
+        if (!e.clipboardData || !e.clipboardData.files || e.clipboardData.files.length === 0) return;
+        const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+        if (imgs.length > 0) handleFilesSelected(imgs);
+      });
+    }
+
+    async function handleFilesSelected(fileList) {
+      const maxFiles = (window.SYSTEM_CONFIG && window.SYSTEM_CONFIG.MAX_FILES_PER_SUBMIT) || 12;
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+      if (files.length === 0) return;
+
+      const available = maxFiles - SELECTED_IMAGES.length;
+      if (available <= 0) {
+        alert(`Mỗi lần nộp chỉ tối đa ${maxFiles} ảnh.`);
+        return;
+      }
+
+      const [maxDimStr, qualStr] = document.getElementById("qualitySelect").value.split("|");
+      const maxDim = Number(maxDimStr) || 1800;
+      const quality = Number(qualStr) || 0.84;
+
+      const slice = files.slice(0, available);
+      for (const file of slice) {
+        try {
+          const compressed = await compressImageFile(file, maxDim, quality);
+          SELECTED_IMAGES.push({
+            id: "img_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            dataUrl: compressed.dataUrl,
+            mimeType: "image/jpeg",
+            sizeKB: compressed.sizeKB
+          });
+        } catch (err) {
+          alert("Không đọc được ảnh: " + file.name);
+        }
+      }
+      renderPreviewGrid();
+    }
+
+    function compressImageFile(file, maxDim, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            const sizeKB = Math.round((dataUrl.length * 3) / 4 / 1024);
+            resolve({ dataUrl, sizeKB });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function rotateImage(index) {
+      const item = SELECTED_IMAGES[index];
+      if (!item) return;
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.height;
+        canvas.height = img.width;
+        const ctx = canvas.getContext("2d");
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+        item.dataUrl = dataUrl;
+        item.sizeKB = Math.round((dataUrl.length * 3) / 4 / 1024);
+        renderPreviewGrid();
+      };
+      img.src = item.dataUrl;
+    }
+
+    function moveImage(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= SELECTED_IMAGES.length) return;
+      const tmp = SELECTED_IMAGES[index];
+      SELECTED_IMAGES[index] = SELECTED_IMAGES[target];
+      SELECTED_IMAGES[target] = tmp;
+      renderPreviewGrid();
+    }
+
+    function removeImage(index) {
+      SELECTED_IMAGES.splice(index, 1);
+      renderPreviewGrid();
+    }
+
+    function renderPreviewGrid() {
+      const grid = document.getElementById("previewGrid");
+      grid.innerHTML = "";
+      SELECTED_IMAGES.forEach((item, idx) => {
+        const card = document.createElement("div");
+        card.className = "preview-card";
+
+        const wrap = document.createElement("div");
+        wrap.className = "preview-thumb-wrap";
+        wrap.onclick = () => openImgModal(item.dataUrl);
+
+        const img = document.createElement("img");
+        img.src = item.dataUrl;
+        img.alt = `Trang ${idx + 1}`;
+
+        const tag = document.createElement("span");
+        tag.className = "page-tag";
+        tag.textContent = `Trang ${idx + 1}`;
+
+        const size = document.createElement("span");
+        size.className = "size-tag";
+        size.textContent = `${item.sizeKB} KB`;
+
+        wrap.append(img, tag, size);
+
+        const tools = document.createElement("div");
+        tools.className = "preview-tools";
+
+        const btnLeft = document.createElement("button");
+        btnLeft.type = "button";
+        btnLeft.title = "Chuyển lên trước";
+        btnLeft.textContent = "◀";
+        btnLeft.onclick = () => moveImage(idx, -1);
+
+        const btnRot = document.createElement("button");
+        btnRot.type = "button";
+        btnRot.title = "Xoay 90°";
+        btnRot.textContent = "↻ Xoay";
+        btnRot.onclick = () => rotateImage(idx);
+
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.title = "Xoá ảnh";
+        btnDel.textContent = "Xoá";
+        btnDel.onclick = () => removeImage(idx);
+
+        tools.append(btnLeft, btnRot, btnDel);
+        card.append(wrap, tools);
+        grid.appendChild(card);
+      });
+    }
+
+    function openImgModal(src) {
+      document.getElementById("modalImg").src = src;
+      document.getElementById("imgModal").classList.add("open");
+    }
+    function closeImgModal() {
+      document.getElementById("imgModal").classList.remove("open");
+    }
+
+    function updateCharCount() {
+      const len = document.getElementById("textAnswer").value.length;
+      document.getElementById("charCount").textContent = len;
+    }
+
+    // ===================== SUBMIT WORKFLOW =====================
+    async function handleSubmit(e) {
+      e.preventDefault();
+      const bt = getSelectedAssignment();
+      if (!bt) {
+        alert("Vui lòng chọn bài tập cần nộp.");
+        return;
+      }
+
+      const { lop, hoTen } = getStudentIdentity();
+      if (!lop || !hoTen) {
+        alert("Vui lòng chọn hoặc nhập đầy đủ Lớp và Họ tên học sinh.");
+        return;
+      }
+
+      if (CURRENT_STUDENT_STATUS && CURRENT_STUDENT_STATUS.found && bt.choPhepNopLai !== "CO") {
+        alert("Em đã nộp bài tập này rồi và bài tập không cho phép nộp lại.");
+        return;
+      }
+
+      const textVal = document.getElementById("textAnswer").value.trim();
+      if (bt.yeuCauAnh === "CO" && SELECTED_IMAGES.length === 0) {
+        alert("Bài tập này bắt buộc phải chụp/chọn ít nhất 1 ảnh bài làm.");
+        return;
+      }
+      if (bt.yeuCauVanBan === "CO" && !textVal) {
+        alert("Bài tập này bắt buộc phải nhập nội dung câu trả lời.");
+        return;
+      }
+      if (SELECTED_IMAGES.length === 0 && !textVal) {
+        alert("Em cần chụp ảnh bài làm hoặc nhập nội dung câu trả lời trước khi nộp.");
+        return;
+      }
+
+      localStorage.setItem("LAST_STUDENT_CLASS", lop);
+      localStorage.setItem("LAST_STUDENT_NAME", hoTen);
+
+      const submitBtn = document.getElementById("submitBtn");
+      const progressBox = document.getElementById("progressBox");
+      submitBtn.disabled = true;
+      progressBox.classList.remove("hidden");
+
+      const totalSteps = 2 + SELECTED_IMAGES.length;
+      let doneSteps = 0;
+      const updateProgress = (label) => {
+        const pct = Math.min(100, Math.round((doneSteps / totalSteps) * 100));
+        document.getElementById("progressLabel").textContent = label;
+        document.getElementById("progressPct").textContent = pct + "%";
+        document.getElementById("progressBarFill").style.width = pct + "%";
+      };
+
+      try {
+        updateProgress("Bước 1: Đang tạo hồ sơ bài nộp...");
+        const startRes = await apiPost({
+          action: "submitStart",
+          maBaiTap: bt.maBaiTap,
+          lop: lop,
+          hoTen: hoTen,
+          noiDungVanBan: textVal,
+          expectedFiles: SELECTED_IMAGES.length
+        });
+        if (!startRes.ok) throw new Error(startRes.error || "Không thể khởi tạo bài nộp.");
+        doneSteps++;
+
+        const uploadedFiles = [];
+        for (let i = 0; i < SELECTED_IMAGES.length; i++) {
+          updateProgress(`Đang tải ảnh ${i + 1}/${SELECTED_IMAGES.length} lên Google Drive...`);
+          const imgItem = SELECTED_IMAGES[i];
+          let upRes = null;
+          let lastErr = null;
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            try {
+              upRes = await apiPost({
+                action: "uploadFile",
+                submissionId: startRes.submissionId,
+                folderId: startRes.folderId,
+                lop: lop,
+                hoTen: hoTen,
+                fileIndex: i + 1,
+                mimeType: imgItem.mimeType,
+                base64Data: imgItem.dataUrl
+              });
+              if (upRes && upRes.ok) break;
+              lastErr = new Error((upRes && upRes.error) || "Lỗi tải ảnh");
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          if (!upRes || !upRes.ok) throw lastErr || new Error(`Không tải được ảnh ${i + 1}`);
+          uploadedFiles.push(upRes.file);
+          doneSteps++;
+        }
+
+        updateProgress("Đang hoàn tất & cấp biên nhận...");
+        const finRes = await apiPost({
+          action: "submitFinish",
+          submissionId: startRes.submissionId,
+          files: uploadedFiles
+        });
+        if (!finRes.ok) throw new Error(finRes.error || "Lỗi hoàn tất bài nộp.");
+        doneSteps = totalSteps;
+        updateProgress("Hoàn tất!");
+
+        showReceipt({
+          submissionId: startRes.submissionId,
+          tieuDeBaiTap: startRes.tieuDeBaiTap || bt.tieuDe,
+          hoTen,
+          lop,
+          thoiGianNop: startRes.thoiGianNop,
+          trangThaiNop: startRes.trangThaiNop,
+          soAnh: uploadedFiles.length,
+          hasText: Boolean(textVal)
+        });
+      } catch (err) {
+        alert("Nộp bài chưa thành công: " + (err.message || String(err)));
+        submitBtn.disabled = false;
+        progressBox.classList.add("hidden");
+      }
+    }
+
+    function showReceipt(info) {
+      document.getElementById("submitForm").classList.add("hidden");
+      document.getElementById("receiptCard").classList.remove("hidden");
+
+      const statusBadge = info.trangThaiNop === "Nộp muộn"
+        ? `<span class="pill pill-amber">Nộp muộn</span>`
+        : `<span class="pill pill-green">Đúng hạn</span>`;
+
+      document.getElementById("receiptTable").innerHTML = `
+        <div class="receipt-row"><span>Mã biên nhận:</span><strong>${escapeHtml(info.submissionId)}</strong></div>
+        <div class="receipt-row"><span>Bài tập:</span><strong>${escapeHtml(info.tieuDeBaiTap)}</strong></div>
+        <div class="receipt-row"><span>Học sinh:</span><strong>${escapeHtml(info.hoTen)} (${escapeHtml(info.lop)})</strong></div>
+        <div class="receipt-row"><span>Thời gian nộp:</span><strong>${escapeHtml(info.thoiGianNop)}</strong></div>
+        <div class="receipt-row"><span>Trạng thái:</span>${statusBadge}</div>
+        <div class="receipt-row"><span>Nội dung đã gửi:</span><strong>${info.soAnh} ảnh${info.hasText ? " + Văn bản" : ""}</strong></div>
+      `;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetForAnotherSubmission() {
+      SELECTED_IMAGES = [];
+      renderPreviewGrid();
+      document.getElementById("textAnswer").value = "";
+      updateCharCount();
+      document.getElementById("progressBox").classList.add("hidden");
+      document.getElementById("submitBtn").disabled = false;
+      document.getElementById("receiptCard").classList.add("hidden");
+      document.getElementById("submitForm").classList.remove("hidden");
+      checkStudentStatusNow();
+    }
+
+    // ===================== HELPERS =====================
+    function parseLocalIso(str) {
+      if (!str) return null;
+      const m = String(str).trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+      if (!m) {
+        const d = new Date(str);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+    }
+
+    function formatDateDisplay(d) {
+      if (!d) return "";
+      const p = (n) => String(n).padStart(2, "0");
+      return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+  </script>
+</body>
+</html>
