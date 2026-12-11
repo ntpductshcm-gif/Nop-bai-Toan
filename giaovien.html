@@ -338,6 +338,56 @@
     .ai-box table { font-size: 0.82rem; margin-top: 8px; background: #fff; border-radius: 8px; overflow: hidden; }
     .ai-box th, .ai-box td { padding: 6px 8px; }
 
+    .quiz-builder-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .qkey-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .qkey-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 0.8rem;
+    }
+    .qkey-btn {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .qkey-btn.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .qkey-btn.active-d {
+      background: #16a34a;
+      color: #fff;
+      border-color: #16a34a;
+    }
+    .qkey-btn.active-s {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+    }
+
     .hidden { display: none !important; }
     .muted { color: var(--muted); font-size: 0.84rem; }
   </style>
@@ -675,6 +725,93 @@
           </select>
         </div>
 
+        <div class="quiz-builder-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:#166534; margin:0;">
+              <input type="checkbox" id="fQuizEnabled" onchange="toggleQuizBuilderUI()" style="width:auto;" />
+              📝 Bật Phiếu Trắc nghiệm / Đúng-Sai / Trả lời ngắn (HS nhập trực tiếp &amp; tự chấm ngay)
+            </label>
+          </div>
+          <div id="fQuizBuilderBody" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px solid #bbf7d0;">
+            <!-- Thanh mẫu sẵn & Import -->
+            <div style="background:#fff; border:1px solid #bbf7d0; border-radius:10px; padding:8px 10px; margin-bottom:10px;">
+              <div style="font-size:0.8rem; font-weight:700; color:#166534; margin-bottom:6px;">⚡ Điền nhanh cấu trúc &amp; Import đáp án (không cần gõ tay):</div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="applyQuizPreset('GDPT_FULL')">📋 Toán 8/10 (12+4+6)</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="applyQuizPreset('GDPT_MIXED')">📋 Kết hợp TL (12+2+4+3đ TL)</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="downloadQuizTemplateCsv()">⬇ Tải mẫu CSV (Excel)</button>
+                <label class="btn btn-outline btn-sm" style="cursor:pointer; margin:0;">
+                  📥 Import từ CSV
+                  <input type="file" id="fQuizCsvInput" accept=".csv,.txt" style="display:none;" onchange="importQuizFromCsv(this.files[0]); this.value='';" />
+                </label>
+                <button type="button" id="aiExtractKeyBtn" class="btn btn-ai btn-sm" onclick="aiExtractQuizKeyFromModal()">🤖 AI đọc đáp án từ Ảnh/PDF/Chữ</button>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px; font-size:0.84rem;">
+              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="fQuizAutoGrade" checked style="width:auto;" />
+                Chấm ngay Phần I, II, III khi HS bấm Nộp bài
+              </label>
+              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="fQuizShowScore" checked style="width:auto;" />
+                Hiện điểm Phần I–III cho HS xem ngay sau khi nộp
+              </label>
+            </div>
+
+            <!-- Phần I -->
+            <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                <strong style="font-size:0.88rem; color:#1e3a8a;">Phần I: Trắc nghiệm nhiều lựa chọn (A, B, C, D)</strong>
+                <div style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
+                  Số câu: <input type="number" id="fP1Count" min="0" max="60" value="12" style="width:68px; padding:4px 8px;" onchange="rebuildQuizGrids()" />
+                  Điểm/câu: <input type="number" id="fP1Point" step="0.05" min="0" value="0.25" style="width:74px; padding:4px 8px;" oninput="updateQuizTotalPreview()" />
+                </div>
+              </div>
+              <input type="text" id="fP1Quick" placeholder="Nhập nhanh đáp án (VD: ABCDABCD... hoặc 1A 2C 3B 4D...) rồi gõ hoặc bấm nút bên dưới" style="font-size:0.84rem;" oninput="applyP1QuickInput()" />
+              <div id="fP1Grid" class="qkey-grid"></div>
+            </div>
+
+            <!-- Phần II -->
+            <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                <strong style="font-size:0.88rem; color:#1e3a8a;">Phần II: Trắc nghiệm Đúng/Sai (tự tính lũy tiến 0.1 - 0.25 - 0.5 - 1.0)</strong>
+                <div style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
+                  Số câu: <input type="number" id="fP2Count" min="0" max="20" value="4" style="width:68px; padding:4px 8px;" onchange="rebuildQuizGrids()" />
+                  Điểm tối đa/câu: <input type="number" id="fP2Point" step="0.1" min="0" value="1.0" style="width:74px; padding:4px 8px;" oninput="updateQuizTotalPreview()" />
+                </div>
+              </div>
+              <input type="text" id="fP2Quick" placeholder="Nhập nhanh (VD: 1:DSDS 2:SSDD... hoặc ĐSĐS SSĐĐ...) hoặc bấm chọn từng ý bên dưới" style="font-size:0.84rem;" oninput="applyP2QuickInput()" />
+              <div id="fP2Grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px; margin-top:6px;"></div>
+            </div>
+
+            <!-- Phần III -->
+            <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                <strong style="font-size:0.88rem; color:#1e3a8a;">Phần III: Trả lời ngắn (khớp cả 0,5 = 0.5 = 1/2; nhiều ĐA cách dấu |)</strong>
+                <div style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
+                  Số câu: <input type="number" id="fP3Count" min="0" max="30" value="6" style="width:68px; padding:4px 8px;" onchange="rebuildQuizGrids()" />
+                  Điểm/câu: <input type="number" id="fP3Point" step="0.05" min="0" value="0.5" style="width:74px; padding:4px 8px;" oninput="updateQuizTotalPreview()" />
+                </div>
+              </div>
+              <input type="text" id="fP3Quick" placeholder="Nhập nhanh ngăn cách dấu ; (VD: 12,5; -3; 1/2; 2025)" style="font-size:0.84rem;" oninput="applyP3QuickInput()" />
+              <div id="fP3Grid" class="qkey-grid"></div>
+            </div>
+
+            <!-- Phần IV & Tổng -->
+            <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; cursor:pointer; margin:0;">
+                <input type="checkbox" id="fP4Enabled" checked style="width:auto;" onchange="updateQuizTotalPreview()" />
+                Phần IV: Tự luận (HS chụp ảnh / gõ lời giải bên dưới)
+              </label>
+              <div style="display:flex; align-items:center; gap:8px; font-size:0.82rem;">
+                Điểm Tự luận: <input type="number" id="fP4MaxScore" step="0.5" min="0" value="0" style="width:74px; padding:4px 8px;" oninput="updateQuizTotalPreview()" />
+              </div>
+              <div id="fQuizTotalPreview" style="font-size:0.82rem; font-weight:700; color:#166534;"></div>
+            </div>
+          </div>
+        </div>
+
         <div style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:12px; padding:12px; margin-bottom:16px;">
           <h4 style="margin:0 0 8px; color:#4c1d95;">🤖 Cấu hình AI Chấm Gợi Ý (Tuỳ chọn)</h4>
           <div class="grid-2" style="margin-bottom:10px;">
@@ -740,6 +877,7 @@
     let EDIT_ANSWER_FILES = [];
     let PENDING_ANSWER_FILES = [];
     let INITIAL_ANSWER_FILES_COUNT = 0;
+    let QUIZ_BUILDER_STATE = { p1: [], p2: [], p3: [] };
 
     const QUICK_COMMENTS = [
       "Bài làm sạch đẹp, trình bày khoa học.",
@@ -1180,6 +1318,30 @@
           </div>`;
       }).join("");
 
+      const tn = s.chiTietTracNghiem;
+      const quizHtml = tn
+        ? `<div style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:12px; padding:12px 14px; margin-bottom:12px; font-size:0.86rem;">
+             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+               <strong style="color:#166534;">⚡ Điểm Trắc nghiệm tự động: ${tn.tongDiemTN}/${tn.maxDiemTN} đ</strong>
+               <span class="muted">P.I: <strong>${tn.diemP1}/${tn.maxP1}</strong> • P.II: <strong>${tn.diemP2}/${tn.maxP2}</strong> • P.III: <strong>${tn.diemP3}/${tn.maxP3}</strong></span>
+             </div>
+             <details style="margin-top:8px;">
+               <summary style="cursor:pointer; font-weight:600; color:#15803d;">Xem chi tiết từng câu Phần I–III (${(tn.chiTiet || []).length} câu)</summary>
+               <div class="table-wrap" style="margin-top:6px;">
+                 <table style="font-size:0.8rem; background:#fff;">
+                   <thead><tr><th>Phần</th><th>Câu</th><th>HS chọn</th><th>Đáp án</th><th>Điểm</th></tr></thead>
+                   <tbody>
+                     ${(tn.chiTiet || []).map((c) => {
+                       const ic = c.trang_thai === "full" ? "✅" : (c.trang_thai === "partial" ? "⚠️" : "❌");
+                       return `<tr><td>${esc(c.phan)}</td><td><strong>${esc(c.cau)}</strong></td><td>${esc(c.bai_hs)}</td><td><strong>${esc(c.dap_an_dung || "")}</strong></td><td>${ic} ${c.diem}/${c.diem_toi_da}</td></tr>`;
+                     }).join("")}
+                   </tbody>
+                 </table>
+               </div>
+             </details>
+           </div>`
+        : "";
+
       const textHtml = s.noiDungVanBan
         ? `<div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
              <strong style="display:block; margin-bottom:6px;">Nội dung văn bản học sinh nhập:</strong>
@@ -1204,8 +1366,9 @@
           ${s.thuMucDriveURL ? `<a href="${esc(s.thuMucDriveURL)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">📂 Mở thư mục Drive HS</a>` : ""}
         </div>
 
+        ${quizHtml}
         ${textHtml}
-        ${filesHtml || (!s.noiDungVanBan ? `<p class="muted">Không có ảnh đính kèm.</p>` : "")}
+        ${filesHtml || (!s.noiDungVanBan && !tn ? `<p class="muted">Không có ảnh đính kèm.</p>` : "")}
 
         <div style="background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:14px; padding:16px; margin-top:10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
@@ -1570,7 +1733,383 @@
       if (fileInp) fileInp.value = "";
       renderAnswerFilesPreview();
 
+      loadQuizBuilderFromAssignment(a);
+
       modal.classList.add("open");
+    }
+
+    function toggleQuizBuilderUI() {
+      const enabled = document.getElementById("fQuizEnabled").checked;
+      document.getElementById("fQuizBuilderBody").classList.toggle("hidden", !enabled);
+      if (enabled) rebuildQuizGrids();
+    }
+
+    function loadQuizBuilderFromAssignment(a) {
+      const q = (a && a.cauHinhPhieu) || {};
+      const enabled = Boolean(q.enabled);
+      document.getElementById("fQuizEnabled").checked = enabled;
+      document.getElementById("fQuizAutoGrade").checked = q.autoGradeOnSubmit !== false;
+      document.getElementById("fQuizShowScore").checked = q.showScoreToStudent !== false;
+      document.getElementById("fP1Count").value = (q.p1 && q.p1.count !== undefined) ? q.p1.count : 12;
+      document.getElementById("fP1Point").value = (q.p1 && q.p1.pointPerQ !== undefined) ? q.p1.pointPerQ : 0.25;
+      document.getElementById("fP2Count").value = (q.p2 && q.p2.count !== undefined) ? q.p2.count : 4;
+      document.getElementById("fP2Point").value = (q.p2 && q.p2.pointPerQ !== undefined) ? q.p2.pointPerQ : 1.0;
+      document.getElementById("fP3Count").value = (q.p3 && q.p3.count !== undefined) ? q.p3.count : 6;
+      document.getElementById("fP3Point").value = (q.p3 && q.p3.pointPerQ !== undefined) ? q.p3.pointPerQ : 0.5;
+      document.getElementById("fP4Enabled").checked = !(q.p4 && q.p4.enabled === false);
+      document.getElementById("fP4MaxScore").value = (q.p4 && q.p4.maxScore !== undefined) ? q.p4.maxScore : 0;
+
+      QUIZ_BUILDER_STATE = {
+        p1: Array.isArray(q.p1 && q.p1.answers) ? q.p1.answers.slice() : [],
+        p2: Array.isArray(q.p2 && q.p2.answers) ? q.p2.answers.map((r) => (Array.isArray(r) ? r.slice() : ["", "", "", ""])) : [],
+        p3: Array.isArray(q.p3 && q.p3.answers) ? q.p3.answers.slice() : []
+      };
+      document.getElementById("fP1Quick").value = QUIZ_BUILDER_STATE.p1.join("");
+      document.getElementById("fP2Quick").value = QUIZ_BUILDER_STATE.p2.map((r) => r.map((x) => x === "D" ? "Đ" : (x === "S" ? "S" : "-")).join("")).join(" ");
+      document.getElementById("fP3Quick").value = QUIZ_BUILDER_STATE.p3.join("; ");
+      toggleQuizBuilderUI();
+    }
+
+    function applyQuizConfigToBuilder(q) {
+      document.getElementById("fQuizEnabled").checked = true;
+      document.getElementById("fQuizAutoGrade").checked = q.autoGradeOnSubmit !== false;
+      document.getElementById("fQuizShowScore").checked = q.showScoreToStudent !== false;
+      document.getElementById("fP1Count").value = (q.p1 && q.p1.count !== undefined) ? q.p1.count : 0;
+      document.getElementById("fP1Point").value = (q.p1 && q.p1.pointPerQ !== undefined) ? q.p1.pointPerQ : 0.25;
+      document.getElementById("fP2Count").value = (q.p2 && q.p2.count !== undefined) ? q.p2.count : 0;
+      document.getElementById("fP2Point").value = (q.p2 && q.p2.pointPerQ !== undefined) ? q.p2.pointPerQ : 1.0;
+      document.getElementById("fP3Count").value = (q.p3 && q.p3.count !== undefined) ? q.p3.count : 0;
+      document.getElementById("fP3Point").value = (q.p3 && q.p3.pointPerQ !== undefined) ? q.p3.pointPerQ : 0.5;
+      document.getElementById("fP4Enabled").checked = !(q.p4 && q.p4.enabled === false);
+      document.getElementById("fP4MaxScore").value = (q.p4 && q.p4.maxScore !== undefined) ? q.p4.maxScore : 0;
+
+      QUIZ_BUILDER_STATE = {
+        p1: Array.isArray(q.p1 && q.p1.answers) ? q.p1.answers.slice() : [],
+        p2: Array.isArray(q.p2 && q.p2.answers) ? q.p2.answers.map((r) => (Array.isArray(r) ? r.slice() : ["", "", "", ""])) : [],
+        p3: Array.isArray(q.p3 && q.p3.answers) ? q.p3.answers.slice() : []
+      };
+      document.getElementById("fP1Quick").value = QUIZ_BUILDER_STATE.p1.join("");
+      document.getElementById("fP2Quick").value = QUIZ_BUILDER_STATE.p2.map((r) => r.map((x) => x === "D" ? "Đ" : (x === "S" ? "S" : "-")).join("")).join(" ");
+      document.getElementById("fP3Quick").value = QUIZ_BUILDER_STATE.p3.join("; ");
+      toggleQuizBuilderUI();
+    }
+
+    function applyQuizPreset(presetKey) {
+      if (presetKey === "GDPT_FULL") {
+        document.getElementById("fCheDoCham").value = "TOAN_4_DANG";
+        applyQuizConfigToBuilder({
+          p1: { count: 12, pointPerQ: 0.25, answers: QUIZ_BUILDER_STATE.p1.slice(0, 12) },
+          p2: { count: 4, pointPerQ: 1.0, answers: QUIZ_BUILDER_STATE.p2.slice(0, 4) },
+          p3: { count: 6, pointPerQ: 0.5, answers: QUIZ_BUILDER_STATE.p3.slice(0, 6) },
+          p4: { enabled: false, maxScore: 0 }
+        });
+        showToast("Đã nạp mẫu Toán 8/10 đủ 3 phần TN (12 + 4 + 6 = 10đ)!");
+      } else if (presetKey === "GDPT_MIXED") {
+        document.getElementById("fCheDoCham").value = "TOAN_4_DANG";
+        applyQuizConfigToBuilder({
+          p1: { count: 12, pointPerQ: 0.25, answers: QUIZ_BUILDER_STATE.p1.slice(0, 12) },
+          p2: { count: 2, pointPerQ: 1.0, answers: QUIZ_BUILDER_STATE.p2.slice(0, 2) },
+          p3: { count: 4, pointPerQ: 0.5, answers: QUIZ_BUILDER_STATE.p3.slice(0, 4) },
+          p4: { enabled: true, maxScore: 3.0 }
+        });
+        showToast("Đã nạp mẫu 4 dạng thức kết hợp Tự luận (7đ TN + 3đ Tự luận = 10đ)!");
+      }
+    }
+
+    function downloadQuizTemplateCsv() {
+      const c1 = Number(document.getElementById("fP1Count").value) || 12;
+      const p1 = Number(document.getElementById("fP1Point").value) || 0.25;
+      const c2 = Number(document.getElementById("fP2Count").value) || 4;
+      const p2 = Number(document.getElementById("fP2Point").value) || 1.0;
+      const c3 = Number(document.getElementById("fP3Count").value) || 6;
+      const p3 = Number(document.getElementById("fP3Point").value) || 0.5;
+      const p4 = document.getElementById("fP4Enabled").checked ? (Number(document.getElementById("fP4MaxScore").value) || 0) : 0;
+
+      const lines = ["Phan,Cau,Diem,DapAn"];
+      const sample1 = ["A", "B", "C", "D"];
+      for (let i = 0; i < c1; i++) {
+        const cur = QUIZ_BUILDER_STATE.p1[i] || sample1[i % 4];
+        lines.push(`I,${i + 1},${p1},${cur}`);
+      }
+      for (let i = 0; i < c2; i++) {
+        const row = QUIZ_BUILDER_STATE.p2[i] || ["D", "S", "D", "S"];
+        const txt = row.map((x) => x === "S" ? "S" : "Đ").join("-");
+        lines.push(`II,${i + 1},${p2},${txt}`);
+      }
+      for (let i = 0; i < c3; i++) {
+        const cur = QUIZ_BUILDER_STATE.p3[i] || "0";
+        lines.push(`III,${i + 1},${p3},"${String(cur).replace(/"/g, '""')}"`);
+      }
+      if (p4 > 0) {
+        lines.push(`IV,TuLuan,${p4},`);
+      }
+
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Mau_Dap_An_Phieu_Trac_Nghiem.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Đã tải file mẫu CSV (mở bằng Excel để điền đáp án rồi Import lại)!");
+    }
+
+    function parseCsvLineSmart(line, sep) {
+      const out = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === sep && !inQuotes) {
+          out.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    function importQuizFromCsv(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const text = String(reader.result || "").replace(/^\uFEFF/, "");
+          const rawLines = text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+          if (rawLines.length === 0) throw new Error("File CSV đang trống.");
+
+          const headerLine = rawLines[0];
+          const sep = (headerLine.split(";").length > headerLine.split(",").length) ? ";" : ",";
+          const p1Ans = [], p2Ans = [], p3Ans = [];
+          let p1Pt = 0.25, p2Pt = 1.0, p3Pt = 0.5, p4Max = 0, p4On = false;
+
+          for (let i = 0; i < rawLines.length; i++) {
+            const cols = parseCsvLineSmart(rawLines[i], sep);
+            if (cols.length < 4 && !/^(iv|4|tu\s*luan)/i.test(cols[0] || "")) continue;
+            const phan = String(cols[0] || "").trim().toUpperCase();
+            if (phan === "PHAN" || phan === "PHẦN") continue;
+            const pt = Number(String(cols[2] || "").replace(",", "."));
+            const ans = String(cols[3] || "").trim();
+
+            if (phan === "I" || phan === "1" || phan === "PHAN I" || phan === "PHẦN I") {
+              if (!isNaN(pt) && pt > 0) p1Pt = pt;
+              const letter = ans.toUpperCase().replace(/[^ABCD]/g, "").charAt(0) || "";
+              p1Ans.push(letter);
+            } else if (phan === "II" || phan === "2" || phan === "PHAN II" || phan === "PHẦN II") {
+              if (!isNaN(pt) && pt > 0) p2Pt = pt;
+              const tokens = ans.toUpperCase().replace(/Đ/g, "D").replace(/[^DS]/g, "");
+              p2Ans.push([0, 1, 2, 3].map((j) => tokens[j] || ""));
+            } else if (phan === "III" || phan === "3" || phan === "PHAN III" || phan === "PHẦN III") {
+              if (!isNaN(pt) && pt > 0) p3Pt = pt;
+              p3Ans.push(ans);
+            } else if (phan === "IV" || phan === "4" || phan.includes("TU") || phan.includes("TỰ")) {
+              p4On = true;
+              if (!isNaN(pt) && pt > 0) p4Max += pt;
+            }
+          }
+
+          if (p1Ans.length + p2Ans.length + p3Ans.length === 0) {
+            throw new Error("Không đọc được dòng đáp án hợp lệ nào (cột 1 cần ghi I, II, III hoặc IV).");
+          }
+
+          applyQuizConfigToBuilder({
+            p1: { count: p1Ans.length, pointPerQ: p1Pt, answers: p1Ans },
+            p2: { count: p2Ans.length, pointPerQ: p2Pt, answers: p2Ans },
+            p3: { count: p3Ans.length, pointPerQ: p3Pt, answers: p3Ans },
+            p4: { enabled: p4On, maxScore: Math.round(p4Max * 100) / 100 }
+          });
+          showToast(`Import thành công: ${p1Ans.length} câu P.I, ${p2Ans.length} câu P.II, ${p3Ans.length} câu P.III!`);
+        } catch (err) {
+          alert("Lỗi đọc file CSV: " + err.message);
+        }
+      };
+      reader.readAsText(file, "UTF-8");
+    }
+
+    async function aiExtractQuizKeyFromModal() {
+      const answerText = document.getElementById("fDapAnRubric").value.trim();
+      if (EDIT_ANSWER_FILES.length === 0 && PENDING_ANSWER_FILES.length === 0 && !answerText) {
+        alert("Thầy/Cô hãy chọn ảnh/PDF đáp án (hoặc bấm Win+Shift+S rồi Ctrl+V dán ảnh bảng đáp án) vào khung bên dưới trước, rồi bấm nút này nhé!");
+        return;
+      }
+
+      const btn = document.getElementById("aiExtractKeyBtn");
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "⏳ AI đang đọc bảng đáp án...";
+      try {
+        const res = await apiPost({
+          action: "aiExtractQuizKey",
+          pin: TEACHER_PIN,
+          driveFileIds: EDIT_ANSWER_FILES.map((f) => f.fileId).filter(Boolean),
+          inlineFiles: PENDING_ANSWER_FILES.map((f) => ({ mimeType: f.mimeType, base64Data: f.base64Data })),
+          answerText: answerText
+        });
+        if (!res.ok || !res.quizConfig) throw new Error(res.error || "AI không bóc tách được bảng đáp án.");
+
+        applyQuizConfigToBuilder(res.quizConfig);
+        const q = res.quizConfig;
+        showToast(`AI đã điền tự động: ${q.p1.count} P.I, ${q.p2.count} P.II, ${q.p3.count} P.III — Hãy rà lại 1 lượt trước khi Lưu!`);
+      } catch (err) {
+        alert("Lỗi AI đọc bảng đáp án: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    }
+
+    function rebuildQuizGrids() {
+      const c1 = Math.max(0, Math.min(60, Number(document.getElementById("fP1Count").value) || 0));
+      const c2 = Math.max(0, Math.min(20, Number(document.getElementById("fP2Count").value) || 0));
+      const c3 = Math.max(0, Math.min(30, Number(document.getElementById("fP3Count").value) || 0));
+
+      while (QUIZ_BUILDER_STATE.p1.length < c1) QUIZ_BUILDER_STATE.p1.push("");
+      QUIZ_BUILDER_STATE.p1.length = c1;
+
+      while (QUIZ_BUILDER_STATE.p2.length < c2) QUIZ_BUILDER_STATE.p2.push(["", "", "", ""]);
+      QUIZ_BUILDER_STATE.p2.length = c2;
+
+      while (QUIZ_BUILDER_STATE.p3.length < c3) QUIZ_BUILDER_STATE.p3.push("");
+      QUIZ_BUILDER_STATE.p3.length = c3;
+
+      renderP1Grid();
+      renderP2Grid();
+      renderP3Grid();
+      updateQuizTotalPreview();
+    }
+
+    function renderP1Grid() {
+      const box = document.getElementById("fP1Grid");
+      box.innerHTML = QUIZ_BUILDER_STATE.p1.map((val, idx) => {
+        const btns = ["A", "B", "C", "D"].map((ch) =>
+          `<button type="button" class="qkey-btn ${val === ch ? "active" : ""}" onclick="setP1Ans(${idx},'${ch}')">${ch}</button>`
+        ).join("");
+        return `<div class="qkey-card"><strong>C${idx + 1}</strong><div style="display:flex; gap:3px;">${btns}</div></div>`;
+      }).join("");
+    }
+
+    function setP1Ans(idx, ch) {
+      QUIZ_BUILDER_STATE.p1[idx] = QUIZ_BUILDER_STATE.p1[idx] === ch ? "" : ch;
+      document.getElementById("fP1Quick").value = QUIZ_BUILDER_STATE.p1.map((x) => x || "_").join("");
+      renderP1Grid();
+    }
+
+    function applyP1QuickInput() {
+      const cleaned = document.getElementById("fP1Quick").value
+        .replace(/câu\s*\d+\s*[:.]?/gi, " ")
+        .replace(/\b\d+\s*[:.)-]?\s*/g, " ");
+      const letters = cleaned.toUpperCase().replace(/[^ABCD]/g, "");
+      const c1 = QUIZ_BUILDER_STATE.p1.length;
+      for (let i = 0; i < c1; i++) {
+        QUIZ_BUILDER_STATE.p1[i] = letters[i] || "";
+      }
+      renderP1Grid();
+    }
+
+    function renderP2Grid() {
+      const box = document.getElementById("fP2Grid");
+      const subLetters = ["a", "b", "c", "d"];
+      box.innerHTML = QUIZ_BUILDER_STATE.p2.map((arr, idx) => {
+        const rows = subLetters.map((sl, j) => {
+          const cur = arr[j] || "";
+          return `<span style="display:inline-flex; align-items:center; gap:2px; margin-right:6px;">
+            <em>${sl})</em>
+            <button type="button" class="qkey-btn ${cur === "D" ? "active-d" : ""}" onclick="setP2Ans(${idx},${j},'D')">Đ</button>
+            <button type="button" class="qkey-btn ${cur === "S" ? "active-s" : ""}" onclick="setP2Ans(${idx},${j},'S')">S</button>
+          </span>`;
+        }).join("");
+        return `<div class="qkey-card" style="flex-direction:column; align-items:flex-start;">
+          <strong>Câu ${idx + 1}</strong>
+          <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${rows}</div>
+        </div>`;
+      }).join("");
+    }
+
+    function setP2Ans(qIdx, subIdx, val) {
+      const cur = QUIZ_BUILDER_STATE.p2[qIdx][subIdx];
+      QUIZ_BUILDER_STATE.p2[qIdx][subIdx] = cur === val ? "" : val;
+      renderP2Grid();
+    }
+
+    function applyP2QuickInput() {
+      const cleaned = document.getElementById("fP2Quick").value
+        .replace(/câu\s*\d+\s*[:.]?/gi, " ")
+        .replace(/\b[abcd]\s*[:.)-]\s*/gi, " ");
+      const tokens = cleaned.toUpperCase().replace(/Đ/g, "D").replace(/[^DS]/g, "");
+      for (let i = 0; i < QUIZ_BUILDER_STATE.p2.length; i++) {
+        for (let j = 0; j < 4; j++) {
+          QUIZ_BUILDER_STATE.p2[i][j] = tokens[i * 4 + j] || "";
+        }
+      }
+      renderP2Grid();
+    }
+
+    function renderP3Grid() {
+      const box = document.getElementById("fP3Grid");
+      box.innerHTML = QUIZ_BUILDER_STATE.p3.map((val, idx) =>
+        `<div class="qkey-card"><strong>C${idx + 1}</strong><input type="text" value="${esc(val)}" placeholder="ĐA ${idx + 1}" style="width:92px; padding:3px 6px; font-size:0.8rem;" oninput="QUIZ_BUILDER_STATE.p3[${idx}]=this.value" /></div>`
+      ).join("");
+    }
+
+    function applyP3QuickInput() {
+      const raw = document.getElementById("fP3Quick").value;
+      const parts = raw.split(";").map((x) => x.trim());
+      for (let i = 0; i < QUIZ_BUILDER_STATE.p3.length; i++) {
+        QUIZ_BUILDER_STATE.p3[i] = parts[i] || "";
+      }
+      renderP3Grid();
+    }
+
+    function updateQuizTotalPreview() {
+      const c1 = Number(document.getElementById("fP1Count").value) || 0;
+      const p1 = Number(document.getElementById("fP1Point").value) || 0;
+      const c2 = Number(document.getElementById("fP2Count").value) || 0;
+      const p2 = Number(document.getElementById("fP2Point").value) || 0;
+      const c3 = Number(document.getElementById("fP3Count").value) || 0;
+      const p3 = Number(document.getElementById("fP3Point").value) || 0;
+      const p4On = document.getElementById("fP4Enabled").checked;
+      const p4 = p4On ? (Number(document.getElementById("fP4MaxScore").value) || 0) : 0;
+
+      const s1 = Math.round(c1 * p1 * 100) / 100;
+      const s2 = Math.round(c2 * p2 * 100) / 100;
+      const s3 = Math.round(c3 * p3 * 100) / 100;
+      const tot = Math.round((s1 + s2 + s3 + p4) * 100) / 100;
+      document.getElementById("fQuizTotalPreview").textContent =
+        `Tổng: P.I(${s1}) + P.II(${s2}) + P.III(${s3})${p4On ? ` + P.IV(${p4})` : ""} = ${tot}đ`;
+    }
+
+    function collectQuizBuilderPayload() {
+      const enabled = document.getElementById("fQuizEnabled").checked;
+      if (!enabled) return { enabled: false };
+      return {
+        enabled: true,
+        autoGradeOnSubmit: document.getElementById("fQuizAutoGrade").checked,
+        showScoreToStudent: document.getElementById("fQuizShowScore").checked,
+        p1: {
+          count: Number(document.getElementById("fP1Count").value) || 0,
+          pointPerQ: Number(document.getElementById("fP1Point").value) || 0,
+          answers: QUIZ_BUILDER_STATE.p1.slice()
+        },
+        p2: {
+          count: Number(document.getElementById("fP2Count").value) || 0,
+          pointPerQ: Number(document.getElementById("fP2Point").value) || 0,
+          answers: QUIZ_BUILDER_STATE.p2.map((r) => r.slice())
+        },
+        p3: {
+          count: Number(document.getElementById("fP3Count").value) || 0,
+          pointPerQ: Number(document.getElementById("fP3Point").value) || 0,
+          answers: QUIZ_BUILDER_STATE.p3.slice()
+        },
+        p4: {
+          enabled: document.getElementById("fP4Enabled").checked,
+          maxScore: Number(document.getElementById("fP4MaxScore").value) || 0
+        }
+      };
     }
 
     function closeAssignModal() {
@@ -1754,7 +2293,8 @@
         thangDiem: document.getElementById("fThangDiem").value || "10",
         dapAnRubric: document.getElementById("fDapAnRubric").value.trim(),
         dapAnFiles: EDIT_ANSWER_FILES,
-        choXemDapAn: document.getElementById("fChoXemDapAn").value
+        choXemDapAn: document.getElementById("fChoXemDapAn").value,
+        cauHinhPhieu: collectQuizBuilderPayload()
       };
 
       try {

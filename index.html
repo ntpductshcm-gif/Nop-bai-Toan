@@ -448,6 +448,97 @@
       background: #fff;
     }
 
+    /* Interactive student quiz sheet */
+    .quiz-part-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .quiz-part-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #1e3a8a;
+      margin: 0 0 8px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .quiz-p1-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 8px;
+    }
+    .quiz-q-row {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .quiz-choice-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 30px;
+    }
+    .quiz-choice-btn.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .quiz-tf-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .quiz-tf-btn.active-d { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .quiz-tf-btn.active-s { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .quiz-p2-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+    }
+    .quiz-p2-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .quiz-p2-subrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 0;
+      border-bottom: 1px dashed #f1f5f9;
+      font-size: 0.88rem;
+    }
+    .quiz-p2-subrow:last-child { border-bottom: none; }
+    .quiz-score-card {
+      margin: 14px auto 0;
+      max-width: 520px;
+      text-align: left;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 14px;
+      padding: 14px;
+    }
+
     /* Progress & Receipt */
     .progress-box {
       margin-top: 14px;
@@ -643,10 +734,13 @@
       <section class="card" id="workSection">
         <h2 class="card-title"><span class="step-badge">3</span> Gửi bài làm của em</h2>
 
+        <!-- Phiếu Trắc nghiệm / Đúng-Sai / Trả lời ngắn (hiện khi GV bật) -->
+        <div id="quizSection" class="hidden" style="margin-bottom:16px;"></div>
+
         <!-- Ảnh bài viết tay -->
         <div id="imageSection">
           <label class="field-label">
-            Ảnh chụp bài làm viết tay <span id="imageReqBadge" class="muted">(Tuỳ chọn)</span>
+            <span id="imageSectionLabel">Ảnh chụp bài làm viết tay</span> <span id="imageReqBadge" class="muted">(Tuỳ chọn)</span>
           </label>
           <div class="upload-actions">
             <label class="btn-upload camera">
@@ -721,6 +815,7 @@
       <h2 style="margin:0 0 6px; color:#15803d;">Nộp Bài Thành Công!</h2>
       <p class="muted" style="margin:0;">Bài làm của em đã được lưu tự động vào hệ thống của giáo viên.</p>
       <div id="receiptTable" class="receipt-table"></div>
+      <div id="receiptQuizScoreBox" class="quiz-score-card hidden"></div>
       <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px;">
         <button type="button" id="receiptAnswerBtn" class="btn-answer hidden" onclick="loadReceiptSuggestedAnswer()">📖 Xem đáp án gợi ý</button>
         <button type="button" class="btn-secondary" onclick="resetForAnotherSubmission()">Nộp bài khác / Xem trạng thái</button>
@@ -748,6 +843,7 @@
     let STATUS_TIMER = null;
     let CURRENT_STUDENT_STATUS = null;
     let LAST_SUBMITTED_CONTEXT = null;
+    let STUDENT_QUIZ_ANSWERS = { p1: {}, p2: {}, p3: {} };
 
     function resolveApiUrl() {
       const qs = new URLSearchParams(window.location.search);
@@ -978,7 +1074,117 @@
       }
 
       document.getElementById("submitBtn").disabled = !canSubmit;
+      renderStudentQuizSheet(bt);
       renderClassDropdown(bt);
+    }
+
+    function renderStudentQuizSheet(bt) {
+      const box = document.getElementById("quizSection");
+      const imgLabel = document.getElementById("imageSectionLabel");
+      const q = (bt && bt.phieuCauHinh) || {};
+      STUDENT_QUIZ_ANSWERS = { p1: {}, p2: {}, p3: {} };
+
+      if (!q.enabled) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        if (imgLabel) imgLabel.textContent = "Ảnh chụp bài làm viết tay";
+        return;
+      }
+
+      const c1 = Number((q.p1 && q.p1.count) || 0);
+      const p1Pt = Number((q.p1 && q.p1.pointPerQ) || 0);
+      const c2 = Number((q.p2 && q.p2.count) || 0);
+      const p2Pt = Number((q.p2 && q.p2.pointPerQ) || 0);
+      const c3 = Number((q.p3 && q.p3.count) || 0);
+      const p3Pt = Number((q.p3 && q.p3.pointPerQ) || 0);
+      const p4On = !(q.p4 && q.p4.enabled === false);
+
+      if (imgLabel) {
+        imgLabel.textContent = p4On
+          ? "Phần IV (Tự luận) — Ảnh chụp bài làm viết tay"
+          : "Ảnh chụp bài làm viết tay";
+      }
+
+      let html = "";
+      if (c1 > 0) {
+        let rows = "";
+        for (let i = 1; i <= c1; i++) {
+          const btns = ["A", "B", "C", "D"].map((ch) =>
+            `<button type="button" class="quiz-choice-btn" id="qp1_${i}_${ch}" onclick="pickStudentP1(${i},'${ch}')">${ch}</button>`
+          ).join("");
+          rows += `<div class="quiz-q-row"><strong>Câu ${i}</strong><div style="display:flex; gap:4px;">${btns}</div></div>`;
+        }
+        html += `<div class="quiz-part-box">
+          <div class="quiz-part-title"><span>Phần I: Trắc nghiệm nhiều lựa chọn</span><span class="muted">${c1} câu (${p1Pt}đ/câu)</span></div>
+          <div class="quiz-p1-grid">${rows}</div>
+        </div>`;
+      }
+
+      if (c2 > 0) {
+        let cards = "";
+        const subLetters = ["a", "b", "c", "d"];
+        for (let i = 1; i <= c2; i++) {
+          const subRows = subLetters.map((sl) => `
+            <div class="quiz-p2-subrow">
+              <strong>Ý ${sl})</strong>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="quiz-tf-btn" id="qp2_${i}_${sl}_D" onclick="pickStudentP2(${i},'${sl}','D')">Đúng</button>
+                <button type="button" class="quiz-tf-btn" id="qp2_${i}_${sl}_S" onclick="pickStudentP2(${i},'${sl}','S')">Sai</button>
+              </div>
+            </div>`).join("");
+          cards += `<div class="quiz-p2-card"><strong style="color:#0f172a;">Câu ${i}</strong>${subRows}</div>`;
+        }
+        html += `<div class="quiz-part-box">
+          <div class="quiz-part-title"><span>Phần II: Trắc nghiệm Đúng / Sai</span><span class="muted">${c2} câu (tối đa ${p2Pt}đ/câu)</span></div>
+          <div class="quiz-p2-grid">${cards}</div>
+        </div>`;
+      }
+
+      if (c3 > 0) {
+        let rows = "";
+        for (let i = 1; i <= c3; i++) {
+          rows += `<div class="quiz-q-row">
+            <strong>Câu ${i}</strong>
+            <input type="text" placeholder="Nhập đáp án..." style="width:120px; padding:6px 9px; font-size:15px;"
+                   oninput="STUDENT_QUIZ_ANSWERS.p3['${i}']=this.value.trim()" />
+          </div>`;
+        }
+        html += `<div class="quiz-part-box">
+          <div class="quiz-part-title"><span>Phần III: Trả lời ngắn</span><span class="muted">${c3} câu (${p3Pt}đ/câu)</span></div>
+          <div class="quiz-p1-grid">${rows}</div>
+        </div>`;
+      }
+
+      box.innerHTML = html;
+      box.classList.toggle("hidden", !html);
+    }
+
+    function pickStudentP1(qNum, choice) {
+      const k = String(qNum);
+      STUDENT_QUIZ_ANSWERS.p1[k] = STUDENT_QUIZ_ANSWERS.p1[k] === choice ? "" : choice;
+      ["A", "B", "C", "D"].forEach((ch) => {
+        const el = document.getElementById(`qp1_${qNum}_${ch}`);
+        if (el) el.classList.toggle("active", STUDENT_QUIZ_ANSWERS.p1[k] === ch);
+      });
+    }
+
+    function pickStudentP2(qNum, sub, val) {
+      const k = String(qNum);
+      if (!STUDENT_QUIZ_ANSWERS.p2[k]) STUDENT_QUIZ_ANSWERS.p2[k] = {};
+      STUDENT_QUIZ_ANSWERS.p2[k][sub] = STUDENT_QUIZ_ANSWERS.p2[k][sub] === val ? "" : val;
+      const cur = STUDENT_QUIZ_ANSWERS.p2[k][sub];
+      const btnD = document.getElementById(`qp2_${qNum}_${sub}_D`);
+      const btnS = document.getElementById(`qp2_${qNum}_${sub}_S`);
+      if (btnD) btnD.classList.toggle("active-d", cur === "D");
+      if (btnS) btnS.classList.toggle("active-s", cur === "S");
+    }
+
+    function hasAnyStudentQuizAnswer() {
+      const { p1, p2, p3 } = STUDENT_QUIZ_ANSWERS;
+      const h1 = Object.values(p1).some((v) => String(v || "").trim() !== "");
+      const h2 = Object.values(p2).some((obj) => Object.values(obj || {}).some((v) => String(v || "").trim() !== ""));
+      const h3 = Object.values(p3).some((v) => String(v || "").trim() !== "");
+      return h1 || h2 || h3;
     }
 
     function makePill(text, cls) {
@@ -1432,6 +1638,9 @@
       }
 
       const textVal = document.getElementById("textAnswer").value.trim();
+      const quizEnabled = Boolean(bt.phieuCauHinh && bt.phieuCauHinh.enabled);
+      const hasQuizAns = quizEnabled && hasAnyStudentQuizAnswer();
+
       if (bt.yeuCauAnh === "CO" && SELECTED_IMAGES.length === 0) {
         alert("Bài tập này bắt buộc phải chụp/chọn ít nhất 1 ảnh bài làm.");
         return;
@@ -1440,8 +1649,8 @@
         alert("Bài tập này bắt buộc phải nhập nội dung câu trả lời.");
         return;
       }
-      if (SELECTED_IMAGES.length === 0 && !textVal) {
-        alert("Em cần chụp ảnh bài làm hoặc nhập nội dung câu trả lời trước khi nộp.");
+      if (SELECTED_IMAGES.length === 0 && !textVal && !hasQuizAns) {
+        alert("Em cần điền đáp án trắc nghiệm, chụp ảnh bài làm hoặc nhập nội dung câu trả lời trước khi nộp.");
         return;
       }
 
@@ -1470,7 +1679,8 @@
           lop: lop,
           hoTen: hoTen,
           noiDungVanBan: textVal,
-          expectedFiles: SELECTED_IMAGES.length
+          expectedFiles: SELECTED_IMAGES.length,
+          phieuTraLoi: quizEnabled ? STUDENT_QUIZ_ANSWERS : null
         });
         if (!startRes.ok) throw new Error(startRes.error || "Không thể khởi tạo bài nộp.");
         doneSteps++;
@@ -1524,7 +1734,9 @@
           thoiGianNop: startRes.thoiGianNop,
           trangThaiNop: startRes.trangThaiNop,
           soAnh: uploadedFiles.length,
-          hasText: Boolean(textVal)
+          hasText: Boolean(textVal),
+          hasQuizAns: hasQuizAns,
+          quizFeedback: startRes.quizFeedback || null
         });
       } catch (err) {
         alert("Nộp bài chưa thành công: " + (err.message || String(err)));
@@ -1542,14 +1754,64 @@
         ? `<span class="pill pill-amber">Nộp muộn</span>`
         : `<span class="pill pill-green">Đúng hạn</span>`;
 
+      const contentSummary = [
+        info.hasQuizAns ? "Phiếu trắc nghiệm" : "",
+        info.soAnh > 0 ? `${info.soAnh} ảnh` : "",
+        info.hasText ? "Văn bản" : ""
+      ].filter(Boolean).join(" + ") || `${info.soAnh} ảnh`;
+
       document.getElementById("receiptTable").innerHTML = `
         <div class="receipt-row"><span>Mã biên nhận:</span><strong>${escapeHtml(info.submissionId)}</strong></div>
         <div class="receipt-row"><span>Bài tập:</span><strong>${escapeHtml(info.tieuDeBaiTap)}</strong></div>
         <div class="receipt-row"><span>Học sinh:</span><strong>${escapeHtml(info.hoTen)} (${escapeHtml(info.lop)})</strong></div>
         <div class="receipt-row"><span>Thời gian nộp:</span><strong>${escapeHtml(info.thoiGianNop)}</strong></div>
         <div class="receipt-row"><span>Trạng thái:</span>${statusBadge}</div>
-        <div class="receipt-row"><span>Nội dung đã gửi:</span><strong>${info.soAnh} ảnh${info.hasText ? " + Văn bản" : ""}</strong></div>
+        <div class="receipt-row"><span>Nội dung đã gửi:</span><strong>${escapeHtml(contentSummary)}</strong></div>
       `;
+
+      const scoreBox = document.getElementById("receiptQuizScoreBox");
+      if (info.quizFeedback) {
+        const qf = info.quizFeedback;
+        const rows = (qf.chiTiet || []).map((c) => {
+          const ic = c.trang_thai === "full" ? "✅" : (c.trang_thai === "partial" ? "⚠️" : "❌");
+          const ansCol = c.dap_an_dung ? `<td><strong>${escapeHtml(c.dap_an_dung)}</strong></td>` : "";
+          return `<tr>
+            <td style="padding:4px 6px; border-bottom:1px solid #e2e8f0;">${escapeHtml(c.phan)} — <strong>${escapeHtml(c.cau)}</strong></td>
+            <td style="padding:4px 6px; border-bottom:1px solid #e2e8f0;">${escapeHtml(c.bai_hs)}</td>
+            ${ansCol}
+            <td style="padding:4px 6px; border-bottom:1px solid #e2e8f0; white-space:nowrap;">${ic} <strong>${c.diem}/${c.diem_toi_da}</strong></td>
+          </tr>`;
+        }).join("");
+        const hasKeyCol = (qf.chiTiet || []).some((c) => Boolean(c.dap_an_dung));
+        scoreBox.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <strong style="color:#1e3a8a; font-size:1rem;">🎯 Điểm Trắc nghiệm (chấm ngay): ${qf.tongDiemTN} / ${qf.maxDiemTN} điểm</strong>
+          </div>
+          <div class="muted" style="margin-top:4px;">
+            Phần I: <strong>${qf.diemP1}/${qf.maxP1}</strong> • Phần II: <strong>${qf.diemP2}/${qf.maxP2}</strong> • Phần III: <strong>${qf.diemP3}/${qf.maxP3}</strong>
+            ${qf.hasEssay ? `<br/><em>Phần IV (Tự luận) sẽ được Thầy/Cô chấm bổ sung sau.</em>` : ""}
+          </div>
+          ${rows ? `
+            <details style="margin-top:8px;">
+              <summary style="cursor:pointer; font-weight:600; color:#2563eb; font-size:0.86rem;">Xem chi tiết từng câu đã làm</summary>
+              <div style="overflow-x:auto; margin-top:6px;">
+                <table style="width:100%; border-collapse:collapse; font-size:0.8rem; background:#fff; border-radius:8px; overflow:hidden;">
+                  <thead><tr style="background:#dbeafe;">
+                    <th style="padding:5px 6px; text-align:left;">Câu</th>
+                    <th style="padding:5px 6px; text-align:left;">Em chọn</th>
+                    ${hasKeyCol ? `<th style="padding:5px 6px; text-align:left;">Đáp án</th>` : ""}
+                    <th style="padding:5px 6px; text-align:left;">Điểm</th>
+                  </tr></thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>
+            </details>` : ""}
+        `;
+        scoreBox.classList.remove("hidden");
+      } else {
+        scoreBox.classList.add("hidden");
+        scoreBox.innerHTML = "";
+      }
 
       const ansBtn = document.getElementById("receiptAnswerBtn");
       const ansBox = document.getElementById("receiptAnswerBox");
@@ -1713,6 +1975,7 @@
       renderPreviewGrid();
       document.getElementById("textAnswer").value = "";
       updateCharCount();
+      renderStudentQuizSheet(getSelectedAssignment());
       document.getElementById("progressBox").classList.add("hidden");
       document.getElementById("submitBtn").disabled = false;
       document.getElementById("receiptCard").classList.add("hidden");
