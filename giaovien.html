@@ -691,15 +691,28 @@
               <input type="number" id="fThangDiem" step="0.5" min="1" max="100" value="10" />
             </div>
           </div>
+          <div style="margin-bottom:10px;">
+            <label class="fl">Đáp án chuẩn &amp; Biểu điểm (Rubric) dạng chữ (tuỳ chọn nếu đã gửi ảnh/PDF)</label>
+            <textarea id="fDapAnRubric" rows="4" placeholder="Thầy/Cô có thể nhập nhanh thang điểm từng câu, hoặc bỏ trống rồi đính kèm ảnh/PDF đáp án bên dưới để giữ nguyên 100% công thức toán!"></textarea>
+          </div>
           <div>
-            <label class="fl">Đáp án chuẩn &amp; Biểu điểm (Rubric) cho AI đối chiếu</label>
-            <textarea id="fDapAnRubric" rows="5" placeholder="VD Toán 9 tự luận:&#10;Bài 1 (2đ): ĐKXĐ x >= 0, x != 1 (0.25đ); Rút gọn P = ... (1.0đ); Tìm x để P > 1 (0.75đ)...&#10;&#10;VD Toán 8,10 đủ 4 dạng thức:&#10;Phần I: 1A, 2C, 3B, 4D... (mỗi câu 0.25đ)&#10;Phần II: Câu 1 (a-Đ, b-S, c-Đ, d-S)...&#10;Phần III: Câu 1 = 12,5; Câu 2 = -3...&#10;Phần IV (Tự luận): Câu 1 (1.5đ): ..."></textarea>
+            <label class="fl">📎 Ảnh chụp / PDF đáp án gốc (khuyên dùng — giữ nguyên 100% công thức MathType &amp; hình vẽ)</label>
+            <div style="background:#fff; border:1.5px dashed #a78bfa; border-radius:10px; padding:10px;">
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <label class="btn btn-outline btn-sm" style="cursor:pointer; margin:0;">
+                  + Chọn ảnh / PDF đáp án
+                  <input type="file" id="fDapAnFileInput" accept="image/*,.pdf,application/pdf" multiple style="display:none;" onchange="handleAnswerFileSelect(this.files)" />
+                </label>
+                <span class="muted" style="font-size:0.78rem;">Mẹo: Chụp màn hình đáp án Word (<code>Win+Shift+S</code>) rồi nhấn <code>Ctrl+V</code> thẳng vào khung này!</span>
+              </div>
+              <div id="fDapAnFilesPreview" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;"></div>
+            </div>
           </div>
         </div>
 
         <div style="display:flex; gap:10px; justify-content:flex-end;">
           <button type="button" class="btn btn-outline" onclick="closeAssignModal()">Huỷ</button>
-          <button type="submit" class="btn btn-primary">Lưu bài tập</button>
+          <button type="submit" id="saveAssignSubmitBtn" class="btn btn-primary">Lưu bài tập</button>
         </div>
       </form>
     </div>
@@ -716,6 +729,9 @@
     let IMG_ROTATIONS = {};
     let AI_SUGGESTIONS_CACHE = {};
     let AI_BATCH_STOP = false;
+    let EDIT_ANSWER_FILES = [];
+    let PENDING_ANSWER_FILES = [];
+    let INITIAL_ANSWER_FILES_COUNT = 0;
 
     const QUICK_COMMENTS = [
       "Bài làm sạch đẹp, trình bày khoa học.",
@@ -1258,10 +1274,15 @@
         box.innerHTML = "";
         return;
       }
-      const hasRubric = Boolean(bt.dapAnRubric && bt.dapAnRubric.trim());
+      const hasTextRubric = Boolean(bt.dapAnRubric && bt.dapAnRubric.trim());
+      const ansFileCount = Array.isArray(bt.dapAnFiles) ? bt.dapAnFiles.length : 0;
+      const hasRubric = hasTextRubric || ansFileCount > 0;
+      const rubricLabel = hasRubric
+        ? `✓ Đã có đáp án (${[hasTextRubric ? "chữ" : "", ansFileCount > 0 ? ansFileCount + " file ảnh/PDF" : ""].filter(Boolean).join(" + ")})`
+        : "⚠ Chưa có đáp án";
       const hasKey = Boolean(DATA.aiConfig && DATA.aiConfig.hasApiKey);
       box.innerHTML = `Chế độ: <strong>${esc(getCheDoLabel(bt.cheDoCham))}</strong> (Thang ${esc(bt.thangDiem || "10")}) • ` +
-        (hasRubric ? `<span style="color:var(--success); font-weight:600;">✓ Đã có đáp án/rubric</span>` : `<span style="color:var(--warning); font-weight:600;">⚠ Chưa nhập đáp án</span>`) +
+        (hasRubric ? `<span style="color:var(--success); font-weight:600;">${esc(rubricLabel)}</span>` : `<span style="color:var(--warning); font-weight:600;">${esc(rubricLabel)}</span>`) +
         ` • ` +
         (hasKey ? `<span style="color:var(--success); font-weight:600;">✓ Đã gắn Gemini Key</span>` : `<span style="color:var(--danger); font-weight:600;">✗ Chưa có Gemini Key (Tab Cài đặt)</span>`);
     }
@@ -1301,7 +1322,7 @@
         <div class="ai-box">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
             <strong style="color:#4c1d95;">🤖 Phân tích AI gợi ý: ${sg.tongDiemGoiY}/${sg.thangDiem} điểm</strong>
-            <span class="muted" style="font-size:0.76rem;">Model: ${esc(resData.modelUsed || "")} • ${resData.pagesAnalyzed || 0} ảnh</span>
+            <span class="muted" style="font-size:0.76rem;">Model: ${esc(resData.modelUsed || "")} • ${resData.pagesAnalyzed || 0} ảnh HS${resData.answerFilesUsed ? ` • ${resData.answerFilesUsed} file đáp án` : ""}</span>
           </div>
           ${sg.docDuocTomTat ? `<div style="margin-top:6px;"><strong>Đọc được từ bài HS:</strong> ${esc(sg.docDuocTomTat)}</div>` : ""}
           ${strengths}
@@ -1358,7 +1379,8 @@
       }
       const maBt = document.getElementById("gradeAssignSel").value;
       const bt = (DATA.assignments || []).find((a) => a.maBaiTap === maBt);
-      if (bt && !(bt.dapAnRubric && bt.dapAnRubric.trim())) {
+      const hasAnyAns = bt && ((bt.dapAnRubric && bt.dapAnRubric.trim()) || (Array.isArray(bt.dapAnFiles) && bt.dapAnFiles.length > 0));
+      if (bt && !hasAnyAns) {
         if (!confirm("Bài tập này chưa có Đáp án/Biểu điểm chuẩn (AI sẽ phải tự giải để chấm).\nThầy/Cô có muốn tiếp tục không? (Bấm Cancel nếu muốn nhập đáp án trước)")) {
           return;
         }
@@ -1532,6 +1554,13 @@
       document.getElementById("fThangDiem").value = a ? (a.thangDiem || "10") : "10";
       document.getElementById("fDapAnRubric").value = a ? (a.dapAnRubric || "") : "";
 
+      EDIT_ANSWER_FILES = a && Array.isArray(a.dapAnFiles) ? a.dapAnFiles.map((x) => Object.assign({}, x)) : [];
+      PENDING_ANSWER_FILES = [];
+      INITIAL_ANSWER_FILES_COUNT = EDIT_ANSWER_FILES.length;
+      const fileInp = document.getElementById("fDapAnFileInput");
+      if (fileInp) fileInp.value = "";
+      renderAnswerFilesPreview();
+
       modal.classList.add("open");
     }
 
@@ -1539,8 +1568,165 @@
       document.getElementById("assignModal").classList.remove("open");
     }
 
+    document.addEventListener("paste", (e) => {
+      const modal = document.getElementById("assignModal");
+      if (!modal || !modal.classList.contains("open")) return;
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      const pastedImages = [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf("image/") === 0) {
+          const f = items[i].getAsFile();
+          if (f) pastedImages.push(f);
+        }
+      }
+      if (pastedImages.length > 0) {
+        e.preventDefault();
+        handleAnswerFileSelect(pastedImages);
+        showToast(`Đã dán ${pastedImages.length} ảnh chụp đáp án!`);
+      }
+    });
+
+    async function handleAnswerFileSelect(fileList) {
+      const files = Array.from(fileList || []);
+      for (const file of files) {
+        if (EDIT_ANSWER_FILES.length + PENDING_ANSWER_FILES.length >= 5) {
+          alert("Mỗi bài tập đính kèm tối đa 5 file ảnh/PDF đáp án.");
+          break;
+        }
+        try {
+          if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+            if (file.size > 12 * 1024 * 1024) {
+              alert(`File PDF "${file.name}" quá lớn (>12MB). Thầy/Cô hãy tách trang đáp án hoặc chụp ảnh màn hình dán vào nhé.`);
+              continue;
+            }
+            const dataUrl = await readFileAsDataUrl(file);
+            PENDING_ANSWER_FILES.push({
+              name: file.name || "DapAn.pdf",
+              mimeType: "application/pdf",
+              base64Data: dataUrl,
+              previewUrl: ""
+            });
+          } else if (file.type.startsWith("image/")) {
+            const compressed = await compressAnswerImage(file);
+            const fname = (file.name && file.name !== "image.png")
+              ? file.name
+              : `Anh_DapAn_${PENDING_ANSWER_FILES.length + 1}.jpg`;
+            PENDING_ANSWER_FILES.push({
+              name: fname,
+              mimeType: compressed.mimeType,
+              base64Data: compressed.dataUrl,
+              previewUrl: compressed.dataUrl
+            });
+          }
+        } catch (err) {
+          alert("Không đọc được file " + (file.name || "") + ": " + err.message);
+        }
+      }
+      const inp = document.getElementById("fDapAnFileInput");
+      if (inp) inp.value = "";
+      renderAnswerFilesPreview();
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Lỗi đọc file"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function compressAnswerImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Không đọc được ảnh"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Ảnh không hợp lệ"));
+          img.onload = () => {
+            const maxDim = 2000;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+            resolve({ dataUrl, mimeType: "image/jpeg" });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function removeExistingAnswerFile(idx) {
+      EDIT_ANSWER_FILES.splice(idx, 1);
+      renderAnswerFilesPreview();
+    }
+
+    function removePendingAnswerFile(idx) {
+      PENDING_ANSWER_FILES.splice(idx, 1);
+      renderAnswerFilesPreview();
+    }
+
+    function renderAnswerFilesPreview() {
+      const box = document.getElementById("fDapAnFilesPreview");
+      if (!box) return;
+      if (EDIT_ANSWER_FILES.length === 0 && PENDING_ANSWER_FILES.length === 0) {
+        box.innerHTML = `<span class="muted" style="font-size:0.78rem;">Chưa có file ảnh/PDF đáp án nào đính kèm.</span>`;
+        return;
+      }
+
+      const existingHtml = EDIT_ANSWER_FILES.map((f, idx) => {
+        const isPdf = String(f.mimeType || "").includes("pdf");
+        const thumb = isPdf
+          ? `<div style="width:44px; height:44px; border-radius:6px; background:#fee2e2; color:#b91c1c; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.75rem;">PDF</div>`
+          : `<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(f.fileId)}&sz=w200" style="width:44px; height:44px; object-fit:cover; border-radius:6px;" />`;
+        return `
+          <div style="display:flex; align-items:center; gap:8px; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:#f8fafc;">
+            ${thumb}
+            <div style="max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.78rem;">
+              <a href="${esc(f.url || "#")}" target="_blank" rel="noopener" style="color:var(--primary); text-decoration:none; font-weight:600;">${esc(f.name || "File")}</a>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="removeExistingAnswerFile(${idx})">×</button>
+          </div>`;
+      }).join("");
+
+      const pendingHtml = PENDING_ANSWER_FILES.map((f, idx) => {
+        const thumb = f.previewUrl
+          ? `<img src="${f.previewUrl}" style="width:44px; height:44px; object-fit:cover; border-radius:6px;" />`
+          : `<div style="width:44px; height:44px; border-radius:6px; background:#fee2e2; color:#b91c1c; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.75rem;">PDF</div>`;
+        return `
+          <div style="display:flex; align-items:center; gap:8px; padding:6px 8px; border:1px solid #a78bfa; border-radius:8px; background:#f5f3ff;">
+            ${thumb}
+            <div style="max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.78rem;">
+              <strong>${esc(f.name)}</strong>
+              <div class="muted" style="font-size:0.7rem;">Chờ tải lên</div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;" onclick="removePendingAnswerFile(${idx})">×</button>
+          </div>`;
+      }).join("");
+
+      box.innerHTML = existingHtml + pendingHtml;
+    }
+
     async function saveAssignmentForm(e) {
       e.preventDefault();
+      const submitBtn = document.getElementById("saveAssignSubmitBtn");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "⏳ Đang lưu bài tập...";
+      }
+
       const assignment = {
         maBaiTap: document.getElementById("fMaBaiTap").value.trim(),
         tieuDe: document.getElementById("fTieuDe").value.trim(),
@@ -1557,17 +1743,47 @@
         trangThai: document.getElementById("fTrangThai").value,
         cheDoCham: document.getElementById("fCheDoCham").value,
         thangDiem: document.getElementById("fThangDiem").value || "10",
-        dapAnRubric: document.getElementById("fDapAnRubric").value.trim()
+        dapAnRubric: document.getElementById("fDapAnRubric").value.trim(),
+        dapAnFiles: EDIT_ANSWER_FILES
       };
 
       try {
         const res = await apiPost({ action: "saveAssignment", pin: TEACHER_PIN, assignment });
         if (!res.ok) throw new Error(res.error || "Không lưu được bài tập.");
+
+        const finalMaBt = res.maBaiTap;
+        if (PENDING_ANSWER_FILES.length > 0) {
+          const uploadedList = EDIT_ANSWER_FILES.slice();
+          for (let i = 0; i < PENDING_ANSWER_FILES.length; i++) {
+            const pf = PENDING_ANSWER_FILES[i];
+            if (submitBtn) submitBtn.textContent = `⏳ Đang tải đáp án (${i + 1}/${PENDING_ANSWER_FILES.length})...`;
+            const upRes = await apiPost({
+              action: "uploadAssignmentAnswerFile",
+              pin: TEACHER_PIN,
+              maBaiTap: finalMaBt,
+              fileName: pf.name,
+              mimeType: pf.mimeType,
+              base64Data: pf.base64Data
+            });
+            if (!upRes.ok) throw new Error(upRes.error || "Không tải được file đáp án.");
+            uploadedList.push(upRes.file);
+          }
+          assignment.maBaiTap = finalMaBt;
+          assignment.dapAnFiles = uploadedList;
+          const res2 = await apiPost({ action: "saveAssignment", pin: TEACHER_PIN, assignment });
+          if (!res2.ok) throw new Error(res2.error || "Không cập nhật được danh sách file đáp án.");
+        }
+
         closeAssignModal();
-        showToast("Đã lưu bài tập " + res.maBaiTap);
+        showToast("Đã lưu bài tập " + finalMaBt);
         await loadTeacherData();
       } catch (err) {
         alert("Lỗi: " + err.message);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Lưu bài tập";
+        }
       }
     }
 
