@@ -708,6 +708,14 @@
               <div id="fDapAnFilesPreview" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;"></div>
             </div>
           </div>
+          <div style="margin-top:10px;">
+            <label class="fl" for="fChoXemDapAn">Cho phép học sinh xem đáp án gợi ý sau khi nộp bài?</label>
+            <select id="fChoXemDapAn">
+              <option value="KHONG">Không cho xem (Mặc định — dùng cho bài kiểm tra)</option>
+              <option value="SAU_KHI_NOP">Cho HS xem ngay sau khi em đó đã nộp bài</option>
+              <option value="SAU_HAN_NOP">Chỉ cho HS xem sau khi đã nộp bài VÀ hết hạn nộp</option>
+            </select>
+          </div>
         </div>
 
         <div style="display:flex; gap:10px; justify-content:flex-end;">
@@ -1553,6 +1561,7 @@
       document.getElementById("fCheDoCham").value = a ? (a.cheDoCham || "TOAN_TU_LUAN") : "TOAN_TU_LUAN";
       document.getElementById("fThangDiem").value = a ? (a.thangDiem || "10") : "10";
       document.getElementById("fDapAnRubric").value = a ? (a.dapAnRubric || "") : "";
+      document.getElementById("fChoXemDapAn").value = a ? (a.choXemDapAn || "KHONG") : "KHONG";
 
       EDIT_ANSWER_FILES = a && Array.isArray(a.dapAnFiles) ? a.dapAnFiles.map((x) => Object.assign({}, x)) : [];
       PENDING_ANSWER_FILES = [];
@@ -1744,7 +1753,8 @@
         cheDoCham: document.getElementById("fCheDoCham").value,
         thangDiem: document.getElementById("fThangDiem").value || "10",
         dapAnRubric: document.getElementById("fDapAnRubric").value.trim(),
-        dapAnFiles: EDIT_ANSWER_FILES
+        dapAnFiles: EDIT_ANSWER_FILES,
+        choXemDapAn: document.getElementById("fChoXemDapAn").value
       };
 
       try {

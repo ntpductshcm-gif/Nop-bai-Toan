@@ -415,6 +415,39 @@
     }
     .btn-secondary:hover { background: #f8fafc; }
 
+    .btn-answer {
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #0f766e 0%, #059669 100%);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+    }
+    .btn-answer:hover:not(:disabled) { filter: brightness(1.06); }
+    .btn-answer:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .answer-box {
+      margin-top: 14px;
+      text-align: left;
+      background: #f0fdfa;
+      border: 1.5px solid #99f6e4;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 0.9rem;
+      color: #0f172a;
+    }
+    .answer-box img {
+      max-width: 100%;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      margin-top: 8px;
+      cursor: zoom-in;
+      background: #fff;
+    }
+
     /* Progress & Receipt */
     .progress-box {
       margin-top: 14px;
@@ -689,8 +722,10 @@
       <p class="muted" style="margin:0;">Bài làm của em đã được lưu tự động vào hệ thống của giáo viên.</p>
       <div id="receiptTable" class="receipt-table"></div>
       <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px;">
+        <button type="button" id="receiptAnswerBtn" class="btn-answer hidden" onclick="loadReceiptSuggestedAnswer()">📖 Xem đáp án gợi ý</button>
         <button type="button" class="btn-secondary" onclick="resetForAnotherSubmission()">Nộp bài khác / Xem trạng thái</button>
       </div>
+      <div id="receiptAnswerBox" class="answer-box hidden"></div>
     </section>
   </main>
 
@@ -712,6 +747,7 @@
     let MANUAL_NAME_MODE = false;
     let STATUS_TIMER = null;
     let CURRENT_STUDENT_STATUS = null;
+    let LAST_SUBMITTED_CONTEXT = null;
 
     function resolveApiUrl() {
       const qs = new URLSearchParams(window.location.search);
@@ -1166,6 +1202,13 @@
         } else {
           html += `<div style="margin-top:4px; font-size:0.82rem;">Nếu cần bổ sung, em có thể gửi nộp lại bên dưới.</div>`;
         }
+        if (bt.choXemDapAn && bt.choXemDapAn !== "KHONG") {
+          const hint = bt.choXemDapAn === "SAU_HAN_NOP" ? " (mở sau hạn nộp)" : "";
+          html += `<div style="margin-top:10px;">
+            <button type="button" id="statusAnswerBtn" class="btn-answer" style="padding:8px 14px; font-size:0.85rem;" onclick="loadStatusSuggestedAnswer()">📖 Xem đáp án gợi ý${hint}</button>
+          </div>
+          <div id="statusAnswerBox" class="answer-box hidden"></div>`;
+        }
         banner.innerHTML = html;
       } catch (err) {
         // Bỏ qua lỗi mạng nhẹ khi kiểm tra trạng thái
@@ -1473,6 +1516,8 @@
 
         showReceipt({
           submissionId: startRes.submissionId,
+          maBaiTap: bt.maBaiTap,
+          choXemDapAn: bt.choXemDapAn || "KHONG",
           tieuDeBaiTap: startRes.tieuDeBaiTap || bt.tieuDe,
           hoTen,
           lop,
@@ -1489,6 +1534,7 @@
     }
 
     function showReceipt(info) {
+      LAST_SUBMITTED_CONTEXT = info;
       document.getElementById("submitForm").classList.add("hidden");
       document.getElementById("receiptCard").classList.remove("hidden");
 
@@ -1504,7 +1550,162 @@
         <div class="receipt-row"><span>Trạng thái:</span>${statusBadge}</div>
         <div class="receipt-row"><span>Nội dung đã gửi:</span><strong>${info.soAnh} ảnh${info.hasText ? " + Văn bản" : ""}</strong></div>
       `;
+
+      const ansBtn = document.getElementById("receiptAnswerBtn");
+      const ansBox = document.getElementById("receiptAnswerBox");
+      ansBox.classList.add("hidden");
+      ansBox.innerHTML = "";
+      if (info.choXemDapAn && info.choXemDapAn !== "KHONG") {
+        ansBtn.classList.remove("hidden");
+        ansBtn.textContent = info.choXemDapAn === "SAU_HAN_NOP"
+          ? "📖 Xem đáp án gợi ý (mở sau hạn nộp)"
+          : "📖 Xem đáp án gợi ý";
+      } else {
+        ansBtn.classList.add("hidden");
+      }
+
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function loadReceiptSuggestedAnswer() {
+      if (!LAST_SUBMITTED_CONTEXT) return;
+      const btn = document.getElementById("receiptAnswerBtn");
+      fetchAndRenderSuggestedAnswer(
+        LAST_SUBMITTED_CONTEXT.maBaiTap,
+        LAST_SUBMITTED_CONTEXT.lop,
+        LAST_SUBMITTED_CONTEXT.hoTen,
+        "receiptAnswerBox",
+        btn
+      );
+    }
+
+    function loadStatusSuggestedAnswer() {
+      const bt = getSelectedAssignment();
+      const { lop, hoTen } = getStudentIdentity();
+      if (!bt || !lop || !hoTen) return;
+      const btn = document.getElementById("statusAnswerBtn");
+      fetchAndRenderSuggestedAnswer(bt.maBaiTap, lop, hoTen, "statusAnswerBox", btn);
+    }
+
+    async function fetchAndRenderSuggestedAnswer(maBaiTap, lop, hoTen, boxId, btnEl) {
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      const origText = btnEl ? btnEl.textContent : "";
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "⏳ Đang tải đáp án gợi ý...";
+      }
+      box.classList.remove("hidden");
+      box.innerHTML = `<span class="muted">Đang kiểm tra điều kiện và tải đáp án...</span>`;
+
+      try {
+        const res = await apiGet({
+          action: "getSuggestedAnswer",
+          maBaiTap,
+          lop,
+          hoTen
+        });
+        if (!res.ok) {
+          box.innerHTML = `<div style="color:#92400e; font-weight:600;">⏳ ${escapeHtml(res.error || "Chưa thể mở đáp án lúc này.")}</div>`;
+          return;
+        }
+        if (!res.hasContent) {
+          box.innerHTML = `<div class="muted">${escapeHtml(res.message || "Giáo viên chưa đính kèm đáp án.")}</div>`;
+          return;
+        }
+
+        let html = `<strong style="color:#0f766e; display:block; margin-bottom:8px;">📖 Đáp án gợi ý — ${escapeHtml(res.tieuDe || maBaiTap)}</strong>`;
+        if (res.dapAnText) {
+          html += `<div style="white-space:pre-wrap; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; margin-bottom:8px;">${escapeHtml(res.dapAnText)}</div>`;
+        }
+
+        const files = res.files || [];
+        if (files.length > 0) {
+          html += `<div id="${boxId}_files">`;
+          files.forEach((f, idx) => {
+            const isPdf = String(f.mimeType || "").includes("pdf");
+            if (isPdf) {
+              html += `
+                <div style="margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:8px 10px;">
+                  <span style="font-weight:700; color:#b91c1c;">PDF</span>
+                  <span style="flex:1; font-size:0.86rem;">${escapeHtml(f.name || "DapAn.pdf")}</span>
+                  <button type="button" class="btn-secondary" style="padding:6px 12px; font-size:0.82rem;"
+                          onclick="openAnswerPdf('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${escapeHtml(f.name || "DapAn.pdf")}', this)">
+                    Mở / Tải PDF
+                  </button>
+                </div>`;
+              if (f.dataUrl) {
+                window.__ANSWER_FILE_CACHE = window.__ANSWER_FILE_CACHE || {};
+                window.__ANSWER_FILE_CACHE[f.fileId] = f.dataUrl;
+              }
+            } else if (f.dataUrl) {
+              html += `
+                <div style="margin-top:8px;">
+                  <div class="muted" style="font-size:0.78rem;">Trang đáp án ${idx + 1}: ${escapeHtml(f.name || "")} (bấm vào ảnh để phóng to)</div>
+                  <img src="${f.dataUrl}" alt="Đáp án ${idx + 1}" onclick="openImgModal(this.src)" />
+                </div>`;
+            } else {
+              html += `
+                <div style="margin-top:8px;" id="${boxId}_lazy_${escapeHtml(f.fileId)}">
+                  <button type="button" class="btn-secondary" style="padding:6px 12px; font-size:0.82rem;"
+                          onclick="loadLazyAnswerImage('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${boxId}_lazy_${escapeHtml(f.fileId)}')">
+                    Tải ảnh đáp án ${idx + 1}: ${escapeHtml(f.name || "")}
+                  </button>
+                </div>`;
+            }
+          });
+          html += `</div>`;
+        }
+        box.innerHTML = html;
+      } catch (err) {
+        box.innerHTML = `<div style="color:#991b1b;">Không tải được đáp án: ${escapeHtml(err.message || String(err))}</div>`;
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = origText;
+        }
+      }
+    }
+
+    async function loadLazyAnswerImage(maBaiTap, lop, hoTen, fileId, holderId) {
+      const holder = document.getElementById(holderId);
+      if (!holder) return;
+      holder.innerHTML = `<span class="muted">Đang tải ảnh đáp án...</span>`;
+      try {
+        const res = await apiGet({ action: "getPublicAnswerFileBase64", maBaiTap, lop, hoTen, fileId });
+        if (!res.ok || !res.dataUrl) throw new Error(res.error || "Không tải được ảnh");
+        holder.innerHTML = `<img src="${res.dataUrl}" alt="Đáp án" onclick="openImgModal(this.src)" />`;
+      } catch (err) {
+        holder.innerHTML = `<span style="color:#991b1b;">${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    async function openAnswerPdf(maBaiTap, lop, hoTen, fileId, fileName, btnEl) {
+      try {
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Đang mở..."; }
+        let dataUrl = (window.__ANSWER_FILE_CACHE && window.__ANSWER_FILE_CACHE[fileId]) || "";
+        if (!dataUrl) {
+          const res = await apiGet({ action: "getPublicAnswerFileBase64", maBaiTap, lop, hoTen, fileId });
+          if (!res.ok || !res.dataUrl) throw new Error(res.error || "Không tải được file PDF");
+          dataUrl = res.dataUrl;
+        }
+        const parts = dataUrl.split(",");
+        const bin = atob(parts[1]);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        const win = window.open(blobUrl, "_blank");
+        if (!win) {
+          const a = document.createElement("a");
+          a.href = blobUrl;
+          a.download = fileName || "DapAn.pdf";
+          a.click();
+        }
+      } catch (err) {
+        alert("Lỗi mở PDF: " + err.message);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Mở / Tải PDF"; }
+      }
     }
 
     function resetForAnotherSubmission() {
