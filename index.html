@@ -1882,24 +1882,36 @@
         }
 
         const files = res.files || [];
+        const pdfRenderJobs = [];
         if (files.length > 0) {
           html += `<div id="${boxId}_files">`;
           files.forEach((f, idx) => {
             const isPdf = String(f.mimeType || "").includes("pdf");
             if (isPdf) {
+              const pdfHolderId = `${boxId}_pdf_${idx}`;
               html += `
-                <div style="margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:8px 10px;">
-                  <span style="font-weight:700; color:#b91c1c;">PDF</span>
-                  <span style="flex:1; font-size:0.86rem;">${escapeHtml(f.name || "DapAn.pdf")}</span>
-                  <button type="button" class="btn-secondary" style="padding:6px 12px; font-size:0.82rem;"
-                          onclick="openAnswerPdf('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${escapeHtml(f.name || "DapAn.pdf")}', this)">
-                    Mở / Tải PDF
-                  </button>
+                <div style="margin-top:8px; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-weight:700; color:#b91c1c;">PDF</span>
+                    <span style="flex:1; font-size:0.86rem; font-weight:600;">${escapeHtml(f.name || "DapAn.pdf")}</span>
+                    <button type="button" class="btn-secondary" style="padding:6px 10px; font-size:0.8rem;"
+                            onclick="renderInlineAnswerPdf('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${pdfHolderId}')">
+                      🔄 Xem trực tiếp
+                    </button>
+                    <button type="button" class="btn-secondary" style="padding:6px 10px; font-size:0.8rem;"
+                            onclick="openAnswerPdf('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${escapeHtml(f.name || "DapAn.pdf")}', this)">
+                      ⬇ Tải PDF
+                    </button>
+                  </div>
+                  <div id="${pdfHolderId}" style="margin-top:8px;">
+                    <span class="muted" style="font-size:0.82rem;">⏳ Đang dựng các trang PDF để xem trực tiếp...</span>
+                  </div>
                 </div>`;
               if (f.dataUrl) {
                 window.__ANSWER_FILE_CACHE = window.__ANSWER_FILE_CACHE || {};
                 window.__ANSWER_FILE_CACHE[f.fileId] = f.dataUrl;
               }
+              pdfRenderJobs.push({ fileId: f.fileId, holderId: pdfHolderId });
             } else if (f.dataUrl) {
               html += `
                 <div style="margin-top:8px;">
@@ -1919,6 +1931,10 @@
           html += `</div>`;
         }
         box.innerHTML = html;
+
+        for (const job of pdfRenderJobs) {
+          renderInlineAnswerPdf(maBaiTap, lop, hoTen, job.fileId, job.holderId);
+        }
       } catch (err) {
         box.innerHTML = `<div style="color:#991b1b;">Không tải được đáp án: ${escapeHtml(err.message || String(err))}</div>`;
       } finally {
@@ -1926,6 +1942,102 @@
           btnEl.disabled = false;
           btnEl.textContent = origText;
         }
+      }
+    }
+
+    function ensurePdfJsLoaded() {
+      if (window.pdfjsLib) {
+        if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        }
+        return Promise.resolve(window.pdfjsLib);
+      }
+      if (window.__PDFJS_PROMISE) return window.__PDFJS_PROMISE;
+      window.__PDFJS_PROMISE = new Promise((resolve, reject) => {
+        const sc = document.createElement("script");
+        sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        sc.onload = () => {
+          if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+            resolve(window.pdfjsLib);
+          } else {
+            reject(new Error("Không khởi tạo được trình đọc PDF"));
+          }
+        };
+        sc.onerror = () => reject(new Error("Không tải được thư viện đọc PDF (kiểm tra mạng)"));
+        document.head.appendChild(sc);
+      });
+      return window.__PDFJS_PROMISE;
+    }
+
+    function dataUrlToUint8Array(dataUrl) {
+      const parts = String(dataUrl || "").split(",");
+      const bin = atob(parts[1] || "");
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    async function getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId) {
+      window.__ANSWER_FILE_CACHE = window.__ANSWER_FILE_CACHE || {};
+      if (window.__ANSWER_FILE_CACHE[fileId]) return window.__ANSWER_FILE_CACHE[fileId];
+      const res = await apiGet({ action: "getPublicAnswerFileBase64", maBaiTap, lop, hoTen, fileId });
+      if (!res.ok || !res.dataUrl) throw new Error(res.error || "Không tải được file PDF");
+      window.__ANSWER_FILE_CACHE[fileId] = res.dataUrl;
+      return res.dataUrl;
+    }
+
+    async function renderInlineAnswerPdf(maBaiTap, lop, hoTen, fileId, holderId) {
+      const holder = document.getElementById(holderId);
+      if (!holder) return;
+      holder.innerHTML = `<span class="muted" style="font-size:0.82rem;">⏳ Đang tải và hiển thị từng trang PDF...</span>`;
+      try {
+        const [pdfjsLib, dataUrl] = await Promise.all([
+          ensurePdfJsLoaded(),
+          getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId)
+        ]);
+        const bytes = dataUrlToUint8Array(dataUrl);
+        const pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
+        const totalPages = pdfDoc.numPages;
+
+        holder.innerHTML = `<div class="muted" id="${holderId}_status" style="font-size:0.8rem; margin-bottom:6px;">Đang hiển thị 0/${totalPages} trang (chạm vào trang để phóng to)...</div>`;
+        const statusEl = document.getElementById(`${holderId}_status`);
+
+        for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+          const page = await pdfDoc.getPage(pageNum);
+          const baseVp = page.getViewport({ scale: 1.0 });
+          const targetWidth = Math.min(1300, Math.max(760, baseVp.width * 1.8));
+          const scale = targetWidth / baseVp.width;
+          const viewport = page.getViewport({ scale });
+
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(viewport.width);
+          canvas.height = Math.round(viewport.height);
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          const pageImgUrl = canvas.toDataURL("image/jpeg", 0.90);
+          const wrap = document.createElement("div");
+          wrap.style.marginTop = "8px";
+          wrap.innerHTML = `<div class="muted" style="font-size:0.76rem; margin-bottom:2px;">Trang ${pageNum}/${totalPages} (chạm để phóng to)</div>`;
+          const img = document.createElement("img");
+          img.src = pageImgUrl;
+          img.alt = `Trang ${pageNum}/${totalPages}`;
+          img.onclick = () => openImgModal(pageImgUrl);
+          wrap.appendChild(img);
+          holder.appendChild(wrap);
+
+          if (statusEl) {
+            statusEl.textContent = pageNum < totalPages
+              ? `Đang hiển thị ${pageNum}/${totalPages} trang...`
+              : `✓ Đã hiển thị đầy đủ ${totalPages} trang (chạm vào trang bất kỳ để phóng to)`;
+          }
+        }
+      } catch (err) {
+        holder.innerHTML = `<div style="color:#92400e; font-size:0.82rem;">Không hiển thị được trực tiếp (${escapeHtml(err.message)}). Em hãy bấm nút <strong>⬇ Tải PDF</strong> ở trên để xem nhé.</div>`;
       }
     }
 
@@ -1944,17 +2056,9 @@
 
     async function openAnswerPdf(maBaiTap, lop, hoTen, fileId, fileName, btnEl) {
       try {
-        if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Đang mở..."; }
-        let dataUrl = (window.__ANSWER_FILE_CACHE && window.__ANSWER_FILE_CACHE[fileId]) || "";
-        if (!dataUrl) {
-          const res = await apiGet({ action: "getPublicAnswerFileBase64", maBaiTap, lop, hoTen, fileId });
-          if (!res.ok || !res.dataUrl) throw new Error(res.error || "Không tải được file PDF");
-          dataUrl = res.dataUrl;
-        }
-        const parts = dataUrl.split(",");
-        const bin = atob(parts[1]);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Đang tải..."; }
+        const dataUrl = await getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId);
+        const bytes = dataUrlToUint8Array(dataUrl);
         const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
         const win = window.open(blobUrl, "_blank");
         if (!win) {
@@ -1964,9 +2068,9 @@
           a.click();
         }
       } catch (err) {
-        alert("Lỗi mở PDF: " + err.message);
+        alert("Lỗi tải PDF: " + err.message);
       } finally {
-        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Mở / Tải PDF"; }
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "⬇ Tải PDF"; }
       }
     }
 
