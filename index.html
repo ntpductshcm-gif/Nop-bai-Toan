@@ -711,19 +711,17 @@
           <div>
             <label class="field-label" for="classSelect">Lớp <span class="req">*</span></label>
             <select id="classSelect" required onchange="onClassChange()"></select>
-            <input type="text" id="manualClassInput" class="hidden" placeholder="Nhập tên lớp (VD: 9A1)" style="margin-top:8px;" oninput="scheduleStatusCheck()" />
           </div>
           <div>
-            <label class="field-label" for="studentSearchInput">Họ và tên <span class="req">*</span></label>
+            <label class="field-label" for="studentSearchInput">Họ và tên (chọn từ danh sách lớp) <span class="req">*</span></label>
             <div id="studentPickerWrap" class="student-search-wrap">
-              <input type="text" id="studentSearchInput" placeholder="Gõ để tìm hoặc bấm chọn tên..." autocomplete="off"
+              <input type="text" id="studentSearchInput" placeholder="Bấm vào đây để tìm và chọn tên em..." autocomplete="off"
                      onfocus="showStudentList()" oninput="filterStudentList()" />
               <div id="studentDropdown" class="student-dropdown hidden"></div>
             </div>
-            <input type="text" id="manualNameInput" class="hidden" placeholder="Nhập đầy đủ họ và tên" oninput="scheduleStatusCheck()" />
-            <button type="button" id="toggleManualNameBtn" class="toggle-manual hidden" onclick="toggleManualNameMode()">
-              Không thấy tên trong danh sách? Tự nhập họ tên
-            </button>
+            <div id="noRosterNotice" class="muted hidden" style="color:#b91c1c; font-size:0.82rem; margin-top:6px;">
+              Lớp này chưa được giáo viên nhập danh sách học sinh. Em hãy chọn đúng lớp của mình hoặc báo thầy/cô cập nhật danh sách lớp.
+            </div>
           </div>
         </div>
 
@@ -839,7 +837,6 @@
     let API_URL = "";
     let PUBLIC_DATA = { assignments: [], classes: {}, serverNowISO: "" };
     let SELECTED_IMAGES = []; // { id, dataUrl, mimeType, sizeKB }
-    let MANUAL_NAME_MODE = false;
     let STATUS_TIMER = null;
     let CURRENT_STUDENT_STATUS = null;
     let LAST_SUBMITTED_CONTEXT = null;
@@ -1201,15 +1198,7 @@
 
       if (bt && bt.lopApDung && bt.lopApDung.toLowerCase() !== "tất cả" && bt.lopApDung.toLowerCase() !== "all") {
         const allowed = bt.lopApDung.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-        const matched = allClasses.filter((c) => allowed.includes(c.toLowerCase()));
-        // Thêm cả các lớp giáo viên ghi trong LopApDung dù chưa nhập danh sách HS
-        allowed.forEach((al) => {
-          if (!matched.some((m) => m.toLowerCase() === al)) {
-            const orig = bt.lopApDung.split(",").find((x) => x.trim().toLowerCase() === al);
-            if (orig) matched.push(orig.trim());
-          }
-        });
-        filtered = matched;
+        filtered = allClasses.filter((c) => allowed.includes(c.toLowerCase()));
       }
 
       const prevSaved = localStorage.getItem("LAST_STUDENT_CLASS") || "";
@@ -1227,12 +1216,12 @@
           opt.textContent = c;
           sel.appendChild(opt);
         });
+      } else {
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "-- Chưa có lớp nào trong danh sách --";
+        sel.appendChild(emptyOpt);
       }
-
-      const customOpt = document.createElement("option");
-      customOpt.value = "__CUSTOM__";
-      customOpt.textContent = "+ Tự nhập tên lớp khác";
-      sel.appendChild(customOpt);
 
       if (prevSaved && filtered.includes(prevSaved)) {
         sel.value = prevSaved;
@@ -1245,33 +1234,16 @@
 
     function onClassChange() {
       const clsVal = document.getElementById("classSelect").value;
-      const manualCls = document.getElementById("manualClassInput");
       const pickerWrap = document.getElementById("studentPickerWrap");
-      const manualName = document.getElementById("manualNameInput");
-      const toggleBtn = document.getElementById("toggleManualNameBtn");
-
-      if (clsVal === "__CUSTOM__") {
-        manualCls.classList.remove("hidden");
-        MANUAL_NAME_MODE = true;
-        pickerWrap.classList.add("hidden");
-        manualName.classList.remove("hidden");
-        toggleBtn.classList.add("hidden");
-        scheduleStatusCheck();
-        return;
-      }
-
-      manualCls.classList.add("hidden");
+      const noRosterNotice = document.getElementById("noRosterNotice");
+      const searchInput = document.getElementById("studentSearchInput");
       const roster = (PUBLIC_DATA.classes && PUBLIC_DATA.classes[clsVal]) || [];
 
       if (roster.length > 0) {
-        MANUAL_NAME_MODE = false;
         pickerWrap.classList.remove("hidden");
-        manualName.classList.add("hidden");
-        toggleBtn.classList.remove("hidden");
-        toggleBtn.textContent = "Không thấy tên trong danh sách? Tự nhập họ tên";
+        noRosterNotice.classList.add("hidden");
 
         const savedName = localStorage.getItem("LAST_STUDENT_NAME") || "";
-        const searchInput = document.getElementById("studentSearchInput");
         if (savedName && roster.includes(savedName)) {
           searchInput.value = savedName;
         } else {
@@ -1279,33 +1251,17 @@
         }
         filterStudentList(false);
       } else {
-        MANUAL_NAME_MODE = true;
-        pickerWrap.classList.add("hidden");
-        manualName.classList.remove("hidden");
-        toggleBtn.classList.add("hidden");
-        const savedName = localStorage.getItem("LAST_STUDENT_NAME") || "";
-        if (savedName && !manualName.value) manualName.value = savedName;
+        searchInput.value = "";
+        document.getElementById("studentDropdown").classList.add("hidden");
+        if (clsVal) {
+          pickerWrap.classList.add("hidden");
+          noRosterNotice.classList.remove("hidden");
+        } else {
+          pickerWrap.classList.remove("hidden");
+          noRosterNotice.classList.add("hidden");
+        }
       }
 
-      scheduleStatusCheck();
-    }
-
-    function toggleManualNameMode() {
-      MANUAL_NAME_MODE = !MANUAL_NAME_MODE;
-      const pickerWrap = document.getElementById("studentPickerWrap");
-      const manualName = document.getElementById("manualNameInput");
-      const toggleBtn = document.getElementById("toggleManualNameBtn");
-
-      if (MANUAL_NAME_MODE) {
-        pickerWrap.classList.add("hidden");
-        manualName.classList.remove("hidden");
-        toggleBtn.textContent = "Quay lại chọn từ danh sách lớp";
-        manualName.focus();
-      } else {
-        pickerWrap.classList.remove("hidden");
-        manualName.classList.add("hidden");
-        toggleBtn.textContent = "Không thấy tên trong danh sách? Tự nhập họ tên";
-      }
       scheduleStatusCheck();
     }
 
@@ -1321,11 +1277,17 @@
       dd.innerHTML = "";
 
       const matched = roster.filter((name) => !query || name.toLowerCase().includes(query));
-      if (matched.length === 0) {
+      if (!clsVal) {
+        const tip = document.createElement("div");
+        tip.className = "student-item";
+        tip.style.color = "#64748b";
+        tip.textContent = "Vui lòng chọn Lớp trước.";
+        dd.appendChild(tip);
+      } else if (matched.length === 0) {
         const empty = document.createElement("div");
         empty.className = "student-item";
-        empty.style.color = "#64748b";
-        empty.textContent = "Không tìm thấy tên phù hợp. Em có thể bấm 'Tự nhập họ tên' bên dưới.";
+        empty.style.color = "#dc2626";
+        empty.textContent = "Không tìm thấy tên trong danh sách lớp. Vui lòng chọn đúng tên hoặc báo giáo viên.";
         dd.appendChild(empty);
       } else {
         matched.forEach((name) => {
@@ -1345,15 +1307,17 @@
       scheduleStatusCheck();
     }
 
+    function normalizeIdentityStr(str) {
+      return String(str || "").trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
     function getStudentIdentity() {
-      const clsSel = document.getElementById("classSelect").value;
-      const lop = clsSel === "__CUSTOM__"
-        ? document.getElementById("manualClassInput").value.trim()
-        : clsSel;
-      const hoTen = MANUAL_NAME_MODE
-        ? document.getElementById("manualNameInput").value.trim()
-        : document.getElementById("studentSearchInput").value.trim();
-      return { lop, hoTen };
+      const lop = document.getElementById("classSelect").value.trim();
+      const rawName = document.getElementById("studentSearchInput").value;
+      const roster = (PUBLIC_DATA.classes && PUBLIC_DATA.classes[lop]) || [];
+      const normInput = normalizeIdentityStr(rawName);
+      const exactFromRoster = roster.find((n) => normalizeIdentityStr(n) === normInput) || "";
+      return { lop, hoTen: exactFromRoster, rawName: rawName.trim() };
     }
 
     // ===================== CHECK PREVIOUS SUBMISSION =====================
@@ -1626,11 +1590,20 @@
         return;
       }
 
-      const { lop, hoTen } = getStudentIdentity();
-      if (!lop || !hoTen) {
-        alert("Vui lòng chọn hoặc nhập đầy đủ Lớp và Họ tên học sinh.");
+      const { lop, hoTen, rawName } = getStudentIdentity();
+      if (!lop) {
+        alert("Vui lòng chọn Lớp của em.");
         return;
       }
+      if (!hoTen) {
+        alert(
+          rawName
+            ? `Tên "${rawName}" không khớp với danh sách lớp ${lop}. Em vui lòng bấm chọn đúng tên trong danh sách (hoặc báo giáo viên nếu chưa có tên).`
+            : "Vui lòng chọn đúng Họ và tên của em từ danh sách lớp."
+        );
+        return;
+      }
+      document.getElementById("studentSearchInput").value = hoTen;
 
       if (CURRENT_STUDENT_STATUS && CURRENT_STUDENT_STATUS.found && bt.choPhepNopLai !== "CO") {
         alert("Em đã nộp bài tập này rồi và bài tập không cho phép nộp lại.");
