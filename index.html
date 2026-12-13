@@ -1359,10 +1359,15 @@
         banner.classList.add(canResubmit ? "success" : "warning");
 
         let html = `<div><strong>Đã nộp (${res.count} lần)</strong> — Lần gần nhất: <strong>${escapeHtml(l.thoiGianNop)}</strong> (${escapeHtml(l.trangThaiNop)}, ${l.soAnh} ảnh)</div>`;
-        if (l.trangThaiCham === "Đã chấm" || l.diem !== "" || l.nhanXet !== "") {
-          html += `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(0,0,0,0.15);">
-            <strong>Kết quả chấm:</strong> Điểm: <strong style="color:#1d4ed8; font-size:1rem;">${escapeHtml(l.diem || "Chưa có")}</strong>
-            ${l.nhanXet ? ` | Nhận xét: <em>${escapeHtml(l.nhanXet)}</em>` : ""}
+        if (res.canViewFeedback === false || bt.choXemNhanXet === "KHONG") {
+          html += `<div class="muted" style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(0,0,0,0.15);">
+            🔒 Giáo viên đang tạm ẩn điểm số và nhận xét của bài tập này.
+          </div>`;
+        } else if (l.trangThaiCham === "Đã chấm" || l.diem !== "" || l.nhanXet !== "" || l.diemTracNghiem !== "") {
+          html += `<div style="margin-top:6px; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.75); border:1px solid rgba(37,99,235,0.2);">
+            <div style="font-weight:700; color:#1e3a8a; margin-bottom:2px;">📋 Điểm &amp; Nhận xét của giáo viên:</div>
+            <div>Điểm tổng: <strong style="color:#1d4ed8; font-size:1.05rem;">${escapeHtml(l.diem || (l.diemTracNghiem ? `TN: ${l.diemTracNghiem}đ (chờ chấm tự luận)` : "Chưa có"))}</strong></div>
+            ${l.nhanXet ? `<div style="margin-top:3px;">Nhận xét: <em>${escapeHtml(l.nhanXet)}</em></div>` : ""}
           </div>`;
         } else {
           html += `<div class="muted" style="margin-top:3px;">Giáo viên chưa chấm bài này.</div>`;

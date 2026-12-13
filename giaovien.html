@@ -217,11 +217,16 @@
       .grade-layout { grid-template-columns: 1fr; }
     }
     .sub-list {
-      max-height: 74vh;
+      max-height: 78vh;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 12px;
       background: #fff;
+      position: sticky;
+      top: 14px;
+    }
+    @media (max-width: 900px) {
+      .sub-list { position: static; max-height: 300px; }
     }
     .sub-item {
       padding: 11px 13px;
@@ -261,6 +266,40 @@
       background: #fff;
       transition: transform 0.2s ease;
     }
+    .img-comment-bar {
+      background: #f8fafc;
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      color: var(--text);
+    }
+    .img-comment-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .img-comment-row input {
+      flex: 1;
+      min-width: 200px;
+      padding: 7px 10px;
+      font-size: 0.86rem;
+    }
+    .mini-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .mini-chip {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.74rem;
+      cursor: pointer;
+      color: #334155;
+    }
+    .mini-chip:hover { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
 
     .quick-chips {
       display: flex;
@@ -853,6 +892,13 @@
               <option value="SAU_HAN_NOP">Chỉ cho HS xem sau khi đã nộp bài VÀ hết hạn nộp</option>
             </select>
           </div>
+          <div style="margin-top:10px;">
+            <label class="fl" for="fChoXemNhanXet">Cho phép học sinh quay lại cổng nộp bài để xem Điểm &amp; Nhận xét của giáo viên?</label>
+            <select id="fChoXemNhanXet">
+              <option value="CO">Cho phép xem Điểm &amp; Nhận xét (Mặc định)</option>
+              <option value="KHONG">Tạm ẩn — Không cho HS xem Điểm &amp; Nhận xét</option>
+            </select>
+          </div>
         </div>
 
         <div style="display:flex; gap:10px; justify-content:flex-end;">
@@ -1296,9 +1342,16 @@
       const pane = document.getElementById("gradeDetailPane");
       if (!s) return;
 
+      const pageNotesParsed = parseImageCommentsFromText(s.nhanXet, (s.files || []).length);
+      const pageQuickTags = ["Đúng, trình bày rõ", "Sai dấu / tính toán", "Thiếu ĐKXĐ", "Thiếu kết luận", "Ảnh mờ khó đọc"];
+
       const filesHtml = (s.files || []).map((f, idx) => {
         const rot = IMG_ROTATIONS[f.fileId] || 0;
         const imgUrl = f.thumbUrl || `https://drive.google.com/thumbnail?id=${encodeURIComponent(f.fileId)}&sz=w1600`;
+        const pageVal = pageNotesParsed.perPage[idx] || "";
+        const miniChips = pageQuickTags.map((tag) =>
+          `<span class="mini-chip" onclick="appendPageQuickComment(${idx}, '${esc(tag)}')">+ ${esc(tag)}</span>`
+        ).join("");
         return `
           <div class="img-viewer-card">
             <div class="img-viewer-bar">
@@ -1314,6 +1367,16 @@
               <img id="img_${esc(f.fileId)}" src="${esc(imgUrl)}" alt="Trang ${idx + 1}"
                    style="transform: rotate(${rot}deg);"
                    onerror="loadImgFallback('${esc(f.fileId)}')" />
+            </div>
+            <div class="img-comment-bar">
+              <div class="img-comment-row">
+                <strong style="font-size:0.82rem; color:#1e3a8a; white-space:nowrap;">✏️ Nhận xét Trang ${idx + 1}:</strong>
+                <input type="text" id="imgComment_${idx}" class="img-page-comment-inp" data-page="${idx + 1}"
+                       value="${esc(pageVal)}"
+                       placeholder="Ghi nhận xét cho Trang ${idx + 1} (tự động cập nhật xuống Nhận xét chung)..."
+                       oninput="syncImageCommentsToGeneral()" />
+              </div>
+              <div class="mini-chips">${miniChips}</div>
             </div>
           </div>`;
       }).join("");
@@ -1378,14 +1441,14 @@
             </button>
           </div>
           <div id="aiSuggestionContainer"></div>
-          <div class="grid-2" style="grid-template-columns: 160px 1fr;">
+          <div class="grid-2" style="grid-template-columns: 160px 1fr; align-items:start;">
             <div>
               <label class="fl" for="gradeScoreInput">Điểm số</label>
               <input type="text" id="gradeScoreInput" value="${esc(s.diem)}" placeholder="VD: 9.5" />
             </div>
             <div>
-              <label class="fl" for="gradeCommentInput">Nhận xét</label>
-              <input type="text" id="gradeCommentInput" value="${esc(s.nhanXet)}" placeholder="Nhập lời nhận xét..." />
+              <label class="fl" for="gradeCommentInput">Nhận xét chung (tự tổng hợp từ từng ảnh + nhận xét thêm)</label>
+              <textarea id="gradeCommentInput" rows="4" placeholder="Nhập lời nhận xét chung (các nhận xét Trang 1, Trang 2... ở trên sẽ tự động ghi vào đây)...">${esc(s.nhanXet)}</textarea>
             </div>
           </div>
           <div class="quick-chips">${chipsHtml}</div>
@@ -1427,7 +1490,51 @@
     function appendQuickComment(txt) {
       const inp = document.getElementById("gradeCommentInput");
       if (!inp) return;
-      inp.value = inp.value.trim() ? inp.value.trim() + " " + txt : txt;
+      const cur = inp.value.trim();
+      inp.value = cur ? cur + "\n" + txt : txt;
+    }
+
+    function parseImageCommentsFromText(fullText, totalPages) {
+      const perPage = {};
+      const otherLines = [];
+      const lines = String(fullText || "").split(/\r?\n/);
+      lines.forEach((line) => {
+        const m = line.match(/^\s*\[Trang\s+(\d+)\]\s*(.*)$/i);
+        if (m) {
+          const pIdx = Number(m[1]) - 1;
+          if (pIdx >= 0 && (!totalPages || pIdx < totalPages)) {
+            perPage[pIdx] = m[2].trim();
+            return;
+          }
+        }
+        if (line.trim() !== "") otherLines.push(line);
+      });
+      return { perPage, otherText: otherLines.join("\n").trim() };
+    }
+
+    function appendPageQuickComment(pageIdx, txt) {
+      const inp = document.getElementById("imgComment_" + pageIdx);
+      if (!inp) return;
+      const cur = inp.value.trim();
+      inp.value = cur ? cur + "; " + txt : txt;
+      syncImageCommentsToGeneral();
+    }
+
+    function syncImageCommentsToGeneral() {
+      const mainBox = document.getElementById("gradeCommentInput");
+      if (!mainBox) return;
+      const pageInputs = Array.from(document.querySelectorAll(".img-page-comment-inp"));
+      const parsed = parseImageCommentsFromText(mainBox.value, 0);
+
+      const pageLines = [];
+      pageInputs.forEach((el) => {
+        const pNum = el.getAttribute("data-page");
+        const val = el.value.trim();
+        if (val) pageLines.push(`[Trang ${pNum}] ${val}`);
+      });
+
+      const combined = pageLines.concat(parsed.otherText ? [parsed.otherText] : []).join("\n");
+      mainBox.value = combined;
     }
 
     function getCheDoLabel(code) {
@@ -1725,6 +1832,7 @@
       document.getElementById("fThangDiem").value = a ? (a.thangDiem || "10") : "10";
       document.getElementById("fDapAnRubric").value = a ? (a.dapAnRubric || "") : "";
       document.getElementById("fChoXemDapAn").value = a ? (a.choXemDapAn || "KHONG") : "KHONG";
+      document.getElementById("fChoXemNhanXet").value = a ? (a.choXemNhanXet || "CO") : "CO";
 
       EDIT_ANSWER_FILES = a && Array.isArray(a.dapAnFiles) ? a.dapAnFiles.map((x) => Object.assign({}, x)) : [];
       PENDING_ANSWER_FILES = [];
@@ -2294,6 +2402,7 @@
         dapAnRubric: document.getElementById("fDapAnRubric").value.trim(),
         dapAnFiles: EDIT_ANSWER_FILES,
         choXemDapAn: document.getElementById("fChoXemDapAn").value,
+        choXemNhanXet: document.getElementById("fChoXemNhanXet").value,
         cauHinhPhieu: collectQuizBuilderPayload()
       };
 
