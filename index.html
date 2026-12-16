@@ -539,6 +539,35 @@
       padding: 14px;
     }
 
+    .part-picker-box {
+      background: #fffbeb;
+      border: 1.5px solid #fde68a;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .part-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .part-pill-btn {
+      text-align: left;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      color: var(--text);
+    }
+    .part-pill-btn:hover { border-color: #3b82f6; background: #eff6ff; }
+    .part-pill-btn.active {
+      border-color: #7c3aed;
+      background: #f5f3ff;
+      box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.15);
+    }
+
     /* Progress & Receipt */
     .progress-box {
       margin-top: 14px;
@@ -732,6 +761,9 @@
       <section class="card" id="workSection">
         <h2 class="card-title"><span class="step-badge">3</span> Gửi bài làm của em</h2>
 
+        <!-- Chọn Mục / Phần riêng (Câu 1, Câu 2... hoặc Đề 1, Đề 2...) -->
+        <div id="partSelectorSection" class="hidden" style="margin-bottom:16px;"></div>
+
         <!-- Phiếu Trắc nghiệm / Đúng-Sai / Trả lời ngắn (hiện khi GV bật) -->
         <div id="quizSection" class="hidden" style="margin-bottom:16px;"></div>
 
@@ -791,7 +823,7 @@
           <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          Nộp Bài Làm Ngay
+          <span id="submitBtnText">Nộp Bài Làm Ngay</span>
         </button>
 
         <div id="progressBox" class="progress-box hidden">
@@ -816,7 +848,7 @@
       <div id="receiptQuizScoreBox" class="quiz-score-card hidden"></div>
       <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px;">
         <button type="button" id="receiptAnswerBtn" class="btn-answer hidden" onclick="loadReceiptSuggestedAnswer()">📖 Xem đáp án gợi ý</button>
-        <button type="button" class="btn-secondary" onclick="resetForAnotherSubmission()">Nộp bài khác / Xem trạng thái</button>
+        <button type="button" id="receiptAnotherBtn" class="btn-secondary" onclick="resetForAnotherSubmission()">Nộp bài khác / Xem trạng thái</button>
       </div>
       <div id="receiptAnswerBox" class="answer-box hidden"></div>
     </section>
@@ -841,6 +873,8 @@
     let CURRENT_STUDENT_STATUS = null;
     let LAST_SUBMITTED_CONTEXT = null;
     let STUDENT_QUIZ_ANSWERS = { p1: {}, p2: {}, p3: {} };
+    let SELECTED_PART_NAME = "";
+    let SUBMITTED_PARTS_MAP = {};
 
     function resolveApiUrl() {
       const qs = new URLSearchParams(window.location.search);
@@ -1071,8 +1105,68 @@
       }
 
       document.getElementById("submitBtn").disabled = !canSubmit;
+      SELECTED_PART_NAME = "";
+      SUBMITTED_PARTS_MAP = {};
+      renderPartSelector(bt);
       renderStudentQuizSheet(bt);
       renderClassDropdown(bt);
+    }
+
+    function renderPartSelector(bt) {
+      const box = document.getElementById("partSelectorSection");
+      const btnTxt = document.getElementById("submitBtnText");
+      const parts = (bt && Array.isArray(bt.phanMuc)) ? bt.phanMuc : [];
+
+      if (parts.length === 0) {
+        SELECTED_PART_NAME = "";
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        if (btnTxt) btnTxt.textContent = "Nộp Bài Làm Ngay";
+        return;
+      }
+
+      if (!SELECTED_PART_NAME || !parts.some((p) => p.ten === SELECTED_PART_NAME)) {
+        const firstUnsub = parts.find((p) => !SUBMITTED_PARTS_MAP[p.ten]);
+        SELECTED_PART_NAME = firstUnsub ? firstUnsub.ten : parts[0].ten;
+      }
+
+      const activePart = parts.find((p) => p.ten === SELECTED_PART_NAME) || parts[0];
+      const cardsHtml = parts.map((p) => {
+        const isAct = p.ten === SELECTED_PART_NAME ? "active" : "";
+        const subInfo = SUBMITTED_PARTS_MAP[p.ten];
+        const statusTxt = subInfo
+          ? `<span style="color:#15803d; font-weight:700; font-size:0.74rem;">✓ Đã nộp${subInfo.diem ? ` (${escapeHtml(subInfo.diem)}đ)` : ""}</span>`
+          : `<span class="muted" style="font-size:0.74rem;">Chưa nộp</span>`;
+        const ptTxt = p.thangDiem ? ` <span class="muted" style="font-size:0.74rem;">(${escapeHtml(p.thangDiem)}đ)</span>` : "";
+        return `
+          <button type="button" class="part-pill-btn ${isAct}" onclick="selectSubmissionPart('${escapeHtml(p.ten)}')">
+            <div style="font-weight:700; font-size:0.88rem;">${escapeHtml(p.ten)}${ptTxt}</div>
+            <div style="margin-top:2px;">${statusTxt}</div>
+          </button>`;
+      }).join("");
+
+      const partDescHtml = (activePart && activePart.moTa)
+        ? `<div style="margin-top:8px; padding:7px 10px; background:#fff; border:1px solid #fde68a; border-radius:8px; font-size:0.84rem; color:#78350f;">
+             <strong>📌 Yêu cầu riêng (${escapeHtml(activePart.ten)}):</strong> ${escapeHtml(activePart.moTa)}
+           </div>`
+        : "";
+
+      box.innerHTML = `
+        <div class="part-picker-box">
+          <div style="font-weight:700; color:#92400e; font-size:0.9rem;">
+            🗂️ Chọn Mục / Phần cần nộp (nộp riêng &amp; xem đáp án riêng từng phần):
+          </div>
+          <div class="part-picker-grid">${cardsHtml}</div>
+          ${partDescHtml}
+        </div>`;
+      box.classList.remove("hidden");
+      if (btnTxt) btnTxt.textContent = `Nộp Bài Cho [${SELECTED_PART_NAME}]`;
+    }
+
+    function selectSubmissionPart(partName) {
+      SELECTED_PART_NAME = partName;
+      renderPartSelector(getSelectedAssignment());
+      checkStudentStatusNow();
     }
 
     function renderStudentQuizSheet(bt) {
@@ -1342,14 +1436,22 @@
           action: "checkStudentStatus",
           maBaiTap: bt.maBaiTap,
           lop: lop,
-          hoTen: hoTen
+          hoTen: hoTen,
+          mucNop: SELECTED_PART_NAME
         });
         if (!res.ok) return;
+
+        SUBMITTED_PARTS_MAP = res.submittedParts || {};
+        if (bt.phanMuc && bt.phanMuc.length > 0) {
+          renderPartSelector(bt);
+        }
 
         banner.classList.remove("hidden", "info", "success", "warning", "danger");
         if (!res.found) {
           banner.classList.add("info");
-          banner.innerHTML = `<strong>Trạng thái:</strong> Em chưa nộp bài tập này.`;
+          banner.innerHTML = SELECTED_PART_NAME
+            ? `<strong>Trạng thái [${escapeHtml(SELECTED_PART_NAME)}]:</strong> Em chưa nộp phần này.`
+            : `<strong>Trạng thái:</strong> Em chưa nộp bài tập này.`;
           return;
         }
 
@@ -1358,7 +1460,8 @@
         const canResubmit = bt.choPhepNopLai === "CO";
         banner.classList.add(canResubmit ? "success" : "warning");
 
-        let html = `<div><strong>Đã nộp (${res.count} lần)</strong> — Lần gần nhất: <strong>${escapeHtml(l.thoiGianNop)}</strong> (${escapeHtml(l.trangThaiNop)}, ${l.soAnh} ảnh)</div>`;
+        const mucLabel = SELECTED_PART_NAME ? ` [${escapeHtml(SELECTED_PART_NAME)}]` : "";
+        let html = `<div><strong>Đã nộp${mucLabel} (${res.count} lần)</strong> — Lần gần nhất: <strong>${escapeHtml(l.thoiGianNop)}</strong> (${escapeHtml(l.trangThaiNop)}, ${l.soAnh} ảnh)</div>`;
         if (res.canViewFeedback === false || bt.choXemNhanXet === "KHONG") {
           html += `<div class="muted" style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(0,0,0,0.15);">
             🔒 Giáo viên đang tạm ẩn điểm số và nhận xét của bài tập này.
@@ -1379,8 +1482,9 @@
         }
         if (bt.choXemDapAn && bt.choXemDapAn !== "KHONG") {
           const hint = bt.choXemDapAn === "SAU_HAN_NOP" ? " (mở sau hạn nộp)" : "";
+          const partHint = SELECTED_PART_NAME ? ` (${escapeHtml(SELECTED_PART_NAME)})` : "";
           html += `<div style="margin-top:10px;">
-            <button type="button" id="statusAnswerBtn" class="btn-answer" style="padding:8px 14px; font-size:0.85rem;" onclick="loadStatusSuggestedAnswer()">📖 Xem đáp án gợi ý${hint}</button>
+            <button type="button" id="statusAnswerBtn" class="btn-answer" style="padding:8px 14px; font-size:0.85rem;" onclick="loadStatusSuggestedAnswer()">📖 Xem đáp án gợi ý${partHint}${hint}</button>
           </div>
           <div id="statusAnswerBox" class="answer-box hidden"></div>`;
         }
@@ -1610,8 +1714,14 @@
       }
       document.getElementById("studentSearchInput").value = hoTen;
 
+      const hasParts = Boolean(bt.phanMuc && bt.phanMuc.length > 0);
+      if (hasParts && !SELECTED_PART_NAME) {
+        alert("Vui lòng chọn Mục / Phần cần nộp trước khi gửi bài.");
+        return;
+      }
+
       if (CURRENT_STUDENT_STATUS && CURRENT_STUDENT_STATUS.found && bt.choPhepNopLai !== "CO") {
-        alert("Em đã nộp bài tập này rồi và bài tập không cho phép nộp lại.");
+        alert("Em đã nộp " + (SELECTED_PART_NAME ? `[${SELECTED_PART_NAME}] ` : "bài tập này ") + "rồi và bài tập không cho phép nộp lại.");
         return;
       }
 
@@ -1654,6 +1764,7 @@
         const startRes = await apiPost({
           action: "submitStart",
           maBaiTap: bt.maBaiTap,
+          mucNop: SELECTED_PART_NAME,
           lop: lop,
           hoTen: hoTen,
           noiDungVanBan: textVal,
@@ -1677,6 +1788,7 @@
                 folderId: startRes.folderId,
                 lop: lop,
                 hoTen: hoTen,
+                mucNop: SELECTED_PART_NAME,
                 fileIndex: i + 1,
                 mimeType: imgItem.mimeType,
                 base64Data: imgItem.dataUrl
@@ -1705,6 +1817,7 @@
         showReceipt({
           submissionId: startRes.submissionId,
           maBaiTap: bt.maBaiTap,
+          mucNop: startRes.mucNop || SELECTED_PART_NAME,
           choXemDapAn: bt.choXemDapAn || "KHONG",
           tieuDeBaiTap: startRes.tieuDeBaiTap || bt.tieuDe,
           hoTen,
@@ -1741,6 +1854,7 @@
       document.getElementById("receiptTable").innerHTML = `
         <div class="receipt-row"><span>Mã biên nhận:</span><strong>${escapeHtml(info.submissionId)}</strong></div>
         <div class="receipt-row"><span>Bài tập:</span><strong>${escapeHtml(info.tieuDeBaiTap)}</strong></div>
+        ${info.mucNop ? `<div class="receipt-row"><span>Mục đã nộp:</span><strong style="color:#6b21a8;">${escapeHtml(info.mucNop)}</strong></div>` : ""}
         <div class="receipt-row"><span>Học sinh:</span><strong>${escapeHtml(info.hoTen)} (${escapeHtml(info.lop)})</strong></div>
         <div class="receipt-row"><span>Thời gian nộp:</span><strong>${escapeHtml(info.thoiGianNop)}</strong></div>
         <div class="receipt-row"><span>Trạng thái:</span>${statusBadge}</div>
@@ -1792,14 +1906,21 @@
       }
 
       const ansBtn = document.getElementById("receiptAnswerBtn");
+      const anotherBtn = document.getElementById("receiptAnotherBtn");
       const ansBox = document.getElementById("receiptAnswerBox");
       ansBox.classList.add("hidden");
       ansBox.innerHTML = "";
+      if (anotherBtn) {
+        anotherBtn.textContent = info.mucNop
+          ? "➕ Nộp tiếp mục khác / Xem trạng thái"
+          : "Nộp bài khác / Xem trạng thái";
+      }
       if (info.choXemDapAn && info.choXemDapAn !== "KHONG") {
         ansBtn.classList.remove("hidden");
+        const partLbl = info.mucNop ? ` (${info.mucNop})` : "";
         ansBtn.textContent = info.choXemDapAn === "SAU_HAN_NOP"
-          ? "📖 Xem đáp án gợi ý (mở sau hạn nộp)"
-          : "📖 Xem đáp án gợi ý";
+          ? `📖 Xem đáp án gợi ý${partLbl} (mở sau hạn nộp)`
+          : `📖 Xem đáp án gợi ý${partLbl}`;
       } else {
         ansBtn.classList.add("hidden");
       }
@@ -1815,7 +1936,8 @@
         LAST_SUBMITTED_CONTEXT.lop,
         LAST_SUBMITTED_CONTEXT.hoTen,
         "receiptAnswerBox",
-        btn
+        btn,
+        LAST_SUBMITTED_CONTEXT.mucNop || ""
       );
     }
 
@@ -1824,10 +1946,10 @@
       const { lop, hoTen } = getStudentIdentity();
       if (!bt || !lop || !hoTen) return;
       const btn = document.getElementById("statusAnswerBtn");
-      fetchAndRenderSuggestedAnswer(bt.maBaiTap, lop, hoTen, "statusAnswerBox", btn);
+      fetchAndRenderSuggestedAnswer(bt.maBaiTap, lop, hoTen, "statusAnswerBox", btn, SELECTED_PART_NAME || "");
     }
 
-    async function fetchAndRenderSuggestedAnswer(maBaiTap, lop, hoTen, boxId, btnEl) {
+    async function fetchAndRenderSuggestedAnswer(maBaiTap, lop, hoTen, boxId, btnEl, mucNop = "") {
       const box = document.getElementById(boxId);
       if (!box) return;
       const origText = btnEl ? btnEl.textContent : "";
@@ -1843,7 +1965,8 @@
           action: "getSuggestedAnswer",
           maBaiTap,
           lop,
-          hoTen
+          hoTen,
+          mucNop
         });
         if (!res.ok) {
           box.innerHTML = `<div style="color:#92400e; font-weight:600;">⏳ ${escapeHtml(res.error || "Chưa thể mở đáp án lúc này.")}</div>`;
@@ -1873,11 +1996,11 @@
                     <span style="font-weight:700; color:#b91c1c;">PDF</span>
                     <span style="flex:1; font-size:0.86rem; font-weight:600;">${escapeHtml(f.name || "DapAn.pdf")}</span>
                     <button type="button" class="btn-secondary" style="padding:6px 10px; font-size:0.8rem;"
-                            onclick="renderInlineAnswerPdf('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${pdfHolderId}')">
+                            onclick="renderInlineAnswerPdf('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${pdfHolderId}','${escapeHtml(mucNop)}')">
                       🔄 Xem trực tiếp
                     </button>
                     <button type="button" class="btn-secondary" style="padding:6px 10px; font-size:0.8rem;"
-                            onclick="openAnswerPdf('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${escapeHtml(f.name || "DapAn.pdf")}', this)">
+                            onclick="openAnswerPdf('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${escapeHtml(f.name || "DapAn.pdf")}', this,'${escapeHtml(mucNop)}')">
                       ⬇ Tải PDF
                     </button>
                   </div>
@@ -1900,7 +2023,7 @@
               html += `
                 <div style="margin-top:8px;" id="${boxId}_lazy_${escapeHtml(f.fileId)}">
                   <button type="button" class="btn-secondary" style="padding:6px 12px; font-size:0.82rem;"
-                          onclick="loadLazyAnswerImage('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${boxId}_lazy_${escapeHtml(f.fileId)}')">
+                          onclick="loadLazyAnswerImage('${escapeHtml(maBaiTap)}','${escapeHtml(lop)}','${escapeHtml(hoTen)}','${escapeHtml(f.fileId)}','${boxId}_lazy_${escapeHtml(f.fileId)}','${escapeHtml(mucNop)}')">
                     Tải ảnh đáp án ${idx + 1}: ${escapeHtml(f.name || "")}
                   </button>
                 </div>`;
@@ -1911,7 +2034,7 @@
         box.innerHTML = html;
 
         for (const job of pdfRenderJobs) {
-          renderInlineAnswerPdf(maBaiTap, lop, hoTen, job.fileId, job.holderId);
+          renderInlineAnswerPdf(maBaiTap, lop, hoTen, job.fileId, job.holderId, mucNop);
         }
       } catch (err) {
         box.innerHTML = `<div style="color:#991b1b;">Không tải được đáp án: ${escapeHtml(err.message || String(err))}</div>`;
@@ -1956,23 +2079,23 @@
       return bytes;
     }
 
-    async function getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId) {
+    async function getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId, mucNop = "") {
       window.__ANSWER_FILE_CACHE = window.__ANSWER_FILE_CACHE || {};
       if (window.__ANSWER_FILE_CACHE[fileId]) return window.__ANSWER_FILE_CACHE[fileId];
-      const res = await apiGet({ action: "getPublicAnswerFileBase64", maBaiTap, lop, hoTen, fileId });
+      const res = await apiGet({ action: "getPublicAnswerFileBase64", maBaiTap, lop, hoTen, fileId, mucNop });
       if (!res.ok || !res.dataUrl) throw new Error(res.error || "Không tải được file PDF");
       window.__ANSWER_FILE_CACHE[fileId] = res.dataUrl;
       return res.dataUrl;
     }
 
-    async function renderInlineAnswerPdf(maBaiTap, lop, hoTen, fileId, holderId) {
+    async function renderInlineAnswerPdf(maBaiTap, lop, hoTen, fileId, holderId, mucNop = "") {
       const holder = document.getElementById(holderId);
       if (!holder) return;
       holder.innerHTML = `<span class="muted" style="font-size:0.82rem;">⏳ Đang tải và hiển thị từng trang PDF...</span>`;
       try {
         const [pdfjsLib, dataUrl] = await Promise.all([
           ensurePdfJsLoaded(),
-          getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId)
+          getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId, mucNop)
         ]);
         const bytes = dataUrlToUint8Array(dataUrl);
         const pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
@@ -2019,12 +2142,12 @@
       }
     }
 
-    async function loadLazyAnswerImage(maBaiTap, lop, hoTen, fileId, holderId) {
+    async function loadLazyAnswerImage(maBaiTap, lop, hoTen, fileId, holderId, mucNop = "") {
       const holder = document.getElementById(holderId);
       if (!holder) return;
       holder.innerHTML = `<span class="muted">Đang tải ảnh đáp án...</span>`;
       try {
-        const res = await apiGet({ action: "getPublicAnswerFileBase64", maBaiTap, lop, hoTen, fileId });
+        const res = await apiGet({ action: "getPublicAnswerFileBase64", maBaiTap, lop, hoTen, fileId, mucNop });
         if (!res.ok || !res.dataUrl) throw new Error(res.error || "Không tải được ảnh");
         holder.innerHTML = `<img src="${res.dataUrl}" alt="Đáp án" onclick="openImgModal(this.src)" />`;
       } catch (err) {
@@ -2032,10 +2155,10 @@
       }
     }
 
-    async function openAnswerPdf(maBaiTap, lop, hoTen, fileId, fileName, btnEl) {
+    async function openAnswerPdf(maBaiTap, lop, hoTen, fileId, fileName, btnEl, mucNop = "") {
       try {
         if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Đang tải..."; }
-        const dataUrl = await getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId);
+        const dataUrl = await getCachedAnswerDataUrl(maBaiTap, lop, hoTen, fileId, mucNop);
         const bytes = dataUrlToUint8Array(dataUrl);
         const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
         const win = window.open(blobUrl, "_blank");
@@ -2057,7 +2180,16 @@
       renderPreviewGrid();
       document.getElementById("textAnswer").value = "";
       updateCharCount();
-      renderStudentQuizSheet(getSelectedAssignment());
+      const bt = getSelectedAssignment();
+      if (bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0 && LAST_SUBMITTED_CONTEXT && LAST_SUBMITTED_CONTEXT.mucNop) {
+        const parts = bt.phanMuc;
+        const curIdx = parts.findIndex((p) => p.ten === LAST_SUBMITTED_CONTEXT.mucNop);
+        if (curIdx !== -1 && curIdx + 1 < parts.length) {
+          SELECTED_PART_NAME = parts[curIdx + 1].ten;
+        }
+        renderPartSelector(bt);
+      }
+      renderStudentQuizSheet(bt);
       document.getElementById("progressBox").classList.add("hidden");
       document.getElementById("submitBtn").disabled = false;
       document.getElementById("receiptCard").classList.add("hidden");

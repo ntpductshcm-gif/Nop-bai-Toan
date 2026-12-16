@@ -482,7 +482,11 @@
           <div class="filter-bar">
             <div>
               <label class="fl" for="statsAssignSel">Bài tập</label>
-              <select id="statsAssignSel" onchange="renderStats()"></select>
+              <select id="statsAssignSel" onchange="onStatsAssignChange()"></select>
+            </div>
+            <div id="statsPartSelWrap" class="hidden">
+              <label class="fl" for="statsPartSel">Mục / Đề</label>
+              <select id="statsPartSel" onchange="renderStats()"></select>
             </div>
             <div>
               <label class="fl" for="statsClassSel">Lớp</label>
@@ -536,8 +540,9 @@
       <!-- TAB 2: CHẤM BÀI -->
       <section id="tab-grade" class="hidden">
         <div class="card" style="padding:12px 16px;">
-          <div class="grid-2" style="grid-template-columns: 2fr 1fr 1fr 1fr; gap:10px;">
-            <select id="gradeAssignSel" onchange="renderGradeList()"></select>
+          <div class="grid-2" style="grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap:10px;">
+            <select id="gradeAssignSel" onchange="onGradeAssignChange()"></select>
+            <select id="gradePartSel" class="hidden" onchange="renderGradeList()"></select>
             <select id="gradeClassSel" onchange="renderGradeList()"></select>
             <select id="gradeFilterSel" onchange="renderGradeList()">
               <option value="ALL">Tất cả bài nộp</option>
@@ -764,6 +769,26 @@
           </select>
         </div>
 
+        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:#92400e; margin:0;">
+              <input type="checkbox" id="fPartsEnabled" onchange="togglePartsBuilderUI()" style="width:auto;" />
+              🗂️ Chia nhiều Mục / Phần nộp riêng (VD: Câu 1..5 hoặc Đề 1..4 — xem đáp án riêng từng phần)
+            </label>
+          </div>
+          <div id="fPartsBuilderBody" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px solid #fde68a;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; background:#fff; border:1px solid #fde68a; border-radius:10px; padding:8px 10px;">
+              <span style="font-size:0.8rem; font-weight:600; color:#78350f;">Tạo nhanh:</span>
+              <input type="text" id="fPartsQuickPrefix" value="Câu " placeholder="Câu hoặc Đề " style="width:92px; padding:4px 8px; font-size:0.82rem;" />
+              <input type="number" id="fPartsQuickCount" value="4" min="1" max="30" style="width:64px; padding:4px 8px; font-size:0.82rem;" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="quickGenerateParts()">+ Tạo hàng loạt</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="addSinglePartRow()">+ Thêm 1 mục</button>
+              <span class="muted" style="font-size:0.76rem;">(Bấm vào khung 1 mục rồi nhấn <code>Ctrl+V</code> để dán ảnh đáp án riêng cho mục đó)</span>
+            </div>
+            <div id="fPartsList" style="display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+        </div>
+
         <div class="quiz-builder-box">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:#166534; margin:0;">
@@ -924,6 +949,8 @@
     let PENDING_ANSWER_FILES = [];
     let INITIAL_ANSWER_FILES_COUNT = 0;
     let QUIZ_BUILDER_STATE = { p1: [], p2: [], p3: [] };
+    let EDIT_PARTS = []; // [{ id, ten, moTa, thangDiem, dapAnText, dapAnFiles: [], pendingFiles: [] }]
+    let ACTIVE_PART_PASTE_IDX = -1;
 
     const QUICK_COMMENTS = [
       "Bài làm sạch đẹp, trình bày khoa học.",
@@ -1031,8 +1058,8 @@
 
       document.getElementById("topTitle").textContent = (res.systemName || "Quản Lý Thu Bài") + " — Giáo Viên";
       populateFilterDropdowns();
-      renderStats();
-      renderGradeList();
+      onStatsAssignChange();
+      onGradeAssignChange();
       renderAssignmentsTable();
       renderClassesTab();
       renderSettingsTab();
@@ -1089,15 +1116,52 @@
       return Array.from(set).sort();
     }
 
-    // ===================== TAB 1: STATS =====================
-    function computeStatsRows(maBt, clsFilter) {
+    function populatePartSelect(selectId, maBt, wrapId) {
+      const sel = document.getElementById(selectId);
+      const wrap = wrapId ? document.getElementById(wrapId) : sel;
+      if (!sel) return;
       const bt = (DATA.assignments || []).find((a) => a.maBaiTap === maBt);
-      const subsForBt = (DATA.submissions || []).filter((s) => s.maBaiTap === maBt);
+      const parts = (bt && Array.isArray(bt.phanMuc)) ? bt.phanMuc : [];
+      const prev = sel.value;
+      sel.innerHTML = `<option value="ALL">Tất cả các mục (${parts.length})</option>`;
+      parts.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p.ten;
+        opt.textContent = p.ten;
+        sel.appendChild(opt);
+      });
+      if (prev && parts.some((p) => p.ten === prev)) sel.value = prev;
+      if (wrap) wrap.classList.toggle("hidden", parts.length === 0);
+    }
 
-      const latestMap = {};
+    function onStatsAssignChange() {
+      const maBt = document.getElementById("statsAssignSel").value;
+      populatePartSelect("statsPartSel", maBt, "statsPartSelWrap");
+      renderStats();
+    }
+
+    function onGradeAssignChange() {
+      const maBt = document.getElementById("gradeAssignSel").value;
+      populatePartSelect("gradePartSel", maBt, "gradePartSel");
+      renderGradeList();
+    }
+
+    // ===================== TAB 1: STATS =====================
+    function computeStatsRows(maBt, clsFilter, partFilter) {
+      const bt = (DATA.assignments || []).find((a) => a.maBaiTap === maBt);
+      const hasParts = Boolean(bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0);
+      const subsForBt = (DATA.submissions || []).filter((s) => {
+        if (s.maBaiTap !== maBt) return false;
+        if (partFilter && partFilter !== "ALL" && s.mucNop !== partFilter) return false;
+        return true;
+      });
+
+      const latestByStudentPart = {};
       subsForBt.forEach((s) => {
         const key = normKey(s.lop) + "|" + normKey(s.hoTen);
-        latestMap[key] = s;
+        if (!latestByStudentPart[key]) latestByStudentPart[key] = {};
+        const pKey = (hasParts && (!partFilter || partFilter === "ALL")) ? (s.mucNop || "__NONE__") : "__SINGLE__";
+        latestByStudentPart[key][pKey] = s;
       });
 
       const rows = [];
@@ -1116,15 +1180,25 @@
         (DATA.classes[lop] || []).forEach((stu) => {
           const key = normKey(lop) + "|" + normKey(stu.hoTen);
           seenKeys.add(key);
-          rows.push({ stt: stu.stt, lop: lop, hoTen: stu.hoTen, sub: latestMap[key] || null });
+          const partMap = latestByStudentPart[key];
+          if (!partMap) {
+            rows.push({ stt: stu.stt, lop: lop, hoTen: stu.hoTen, sub: null });
+          } else {
+            Object.keys(partMap).forEach((pk) => {
+              rows.push({ stt: stu.stt, lop: lop, hoTen: stu.hoTen, sub: partMap[pk] });
+            });
+          }
         });
       });
 
-      Object.keys(latestMap).forEach((key) => {
+      Object.keys(latestByStudentPart).forEach((key) => {
         if (seenKeys.has(key)) return;
-        const sub = latestMap[key];
-        if (clsFilter !== "ALL" && sub.lop !== clsFilter) return;
-        rows.push({ stt: "-", lop: sub.lop, hoTen: sub.hoTen + " (Ngoài DS)", sub: sub });
+        const partMap = latestByStudentPart[key];
+        Object.keys(partMap).forEach((pk) => {
+          const sub = partMap[pk];
+          if (clsFilter !== "ALL" && sub.lop !== clsFilter) return;
+          rows.push({ stt: "-", lop: sub.lop, hoTen: sub.hoTen + " (Ngoài DS)", sub: sub });
+        });
       });
 
       return { bt, rows };
@@ -1132,17 +1206,29 @@
 
     function renderStats() {
       const maBt = document.getElementById("statsAssignSel").value;
+      const partFilter = document.getElementById("statsPartSel") ? document.getElementById("statsPartSel").value : "ALL";
       const clsFilter = document.getElementById("statsClassSel").value;
       const statusFilter = document.getElementById("statsStatusSel").value;
       const search = document.getElementById("statsSearch").value.trim().toLowerCase();
 
-      const { rows } = computeStatsRows(maBt, clsFilter);
+      const { rows } = computeStatsRows(maBt, clsFilter, partFilter);
 
-      // KPI tổng trước khi lọc trạng thái
-      const total = rows.length;
-      const submitted = rows.filter((r) => r.sub !== null).length;
-      const onTime = rows.filter((r) => r.sub && r.sub.trangThaiNop === "Đúng hạn").length;
-      const late = rows.filter((r) => r.sub && r.sub.trangThaiNop === "Nộp muộn").length;
+      // KPI tổng trước khi lọc trạng thái (đếm theo từng học sinh duy nhất)
+      const stuSubmittedMap = {};
+      rows.forEach((r) => {
+        const k = normKey(r.lop) + "|" + normKey(r.hoTen);
+        if (!stuSubmittedMap[k]) stuSubmittedMap[k] = { submitted: false, onTime: false, late: false };
+        if (r.sub) {
+          stuSubmittedMap[k].submitted = true;
+          if (r.sub.trangThaiNop === "Đúng hạn") stuSubmittedMap[k].onTime = true;
+          if (r.sub.trangThaiNop === "Nộp muộn") stuSubmittedMap[k].late = true;
+        }
+      });
+      const uniqueStudents = Object.values(stuSubmittedMap);
+      const total = uniqueStudents.length;
+      const submitted = uniqueStudents.filter((x) => x.submitted).length;
+      const onTime = uniqueStudents.filter((x) => x.onTime).length;
+      const late = uniqueStudents.filter((x) => x.late && !x.onTime).length;
       const notSubmitted = total - submitted;
       const pct = total > 0 ? Math.round((submitted / total) * 100) : 0;
 
@@ -1191,6 +1277,7 @@
             </tr>`;
         }
         const badgeCls = s.trangThaiNop === "Nộp muộn" ? "badge-amber" : "badge-green";
+        const mucBadge = s.mucNop ? `<span class="badge" style="background:#f3e8ff; color:#6b21a8; margin-right:4px;">${esc(s.mucNop)}</span>` : "";
         const workDesc = `${s.soAnh} ảnh${s.noiDungVanBan ? " + Chữ" : ""}`;
         return `
           <tr>
@@ -1199,7 +1286,7 @@
             <td>${esc(r.hoTen)}</td>
             <td><span class="badge ${badgeCls}">${esc(s.trangThaiNop)}</span></td>
             <td>${esc(s.thoiGianNop)}</td>
-            <td>${esc(workDesc)}</td>
+            <td>${mucBadge}${esc(workDesc)}</td>
             <td><strong>${s.diem !== "" ? esc(s.diem) : "<span class='muted'>-</span>"}</strong></td>
             <td style="max-width:200px;">${esc(s.nhanXet || "")}</td>
             <td>
@@ -1211,8 +1298,9 @@
 
     function copyUnsubmittedList() {
       const maBt = document.getElementById("statsAssignSel").value;
+      const partFilter = document.getElementById("statsPartSel") ? document.getElementById("statsPartSel").value : "ALL";
       const clsFilter = document.getElementById("statsClassSel").value;
-      const { bt, rows } = computeStatsRows(maBt, clsFilter);
+      const { bt, rows } = computeStatsRows(maBt, clsFilter, partFilter);
       const unsub = rows.filter((r) => r.sub === null);
 
       if (unsub.length === 0) {
@@ -1220,7 +1308,8 @@
         return;
       }
 
-      const lines = [`DANH SÁCH CHƯA NỘP BÀI: ${bt ? bt.tieuDe : maBt}`];
+      const partNote = (partFilter && partFilter !== "ALL") ? ` [${partFilter}]` : "";
+      const lines = [`DANH SÁCH CHƯA NỘP BÀI: ${bt ? bt.tieuDe : maBt}${partNote}`];
       unsub.forEach((r, idx) => lines.push(`${idx + 1}. ${r.hoTen} (${r.lop})`));
       navigator.clipboard.writeText(lines.join("\n")).then(() => {
         showToast(`Đã copy ${unsub.length} học sinh chưa nộp!`);
@@ -1233,7 +1322,7 @@
         return;
       }
       const maBt = document.getElementById("statsAssignSel").value;
-      const headers = ["STT", "Lop", "Ho và ten", "Trang thai nop", "Thoi gian nop", "So anh", "Van ban", "Diem", "Nhan xet", "Link Drive"];
+      const headers = ["STT", "Lop", "Ho và ten", "Muc nop", "Trang thai nop", "Thoi gian nop", "So anh", "Van ban", "Diem", "Nhan xet", "Link Drive"];
       const csvRows = [headers.map(csvCell).join(",")];
 
       CURRENT_STATS_ROWS.forEach((r, idx) => {
@@ -1242,6 +1331,7 @@
           r.stt !== "-" ? r.stt : idx + 1,
           r.lop,
           r.hoTen,
+          s ? (s.mucNop || "") : "",
           s ? s.trangThaiNop : "Chưa nộp",
           s ? s.thoiGianNop : "",
           s ? s.soAnh : 0,
@@ -1266,6 +1356,8 @@
       const sub = (DATA.submissions || []).find((s) => s.maBaiNop === maBaiNop);
       if (!sub) return;
       document.getElementById("gradeAssignSel").value = sub.maBaiTap;
+      populatePartSelect("gradePartSel", sub.maBaiTap, "gradePartSel");
+      document.getElementById("gradePartSel").value = "ALL";
       document.getElementById("gradeClassSel").value = "ALL";
       document.getElementById("gradeFilterSel").value = "ALL";
       SELECTED_SUB_ID = maBaiNop;
@@ -1277,6 +1369,7 @@
 
     function getFilteredSubmissionsForGrade() {
       const maBt = document.getElementById("gradeAssignSel").value;
+      const partFil = document.getElementById("gradePartSel") ? document.getElementById("gradePartSel").value : "ALL";
       const cls = document.getElementById("gradeClassSel").value;
       const fil = document.getElementById("gradeFilterSel").value;
       const q = document.getElementById("gradeSearchInput").value.trim().toLowerCase();
@@ -1284,6 +1377,7 @@
       return (DATA.submissions || [])
         .filter((s) => {
           if (maBt && s.maBaiTap !== maBt) return false;
+          if (partFil && partFil !== "ALL" && s.mucNop !== partFil) return false;
           if (cls !== "ALL" && s.lop !== cls) return false;
           if (fil === "UNGRADED" && s.trangThaiCham === "Đã chấm") return false;
           if (fil === "GRADED" && s.trangThaiCham !== "Đã chấm") return false;
@@ -1316,6 +1410,9 @@
         const timeBadge = s.trangThaiNop === "Nộp muộn"
           ? `<span class="badge badge-amber">Muộn</span>`
           : "";
+        const mucTag = s.mucNop
+          ? `<span class="badge" style="background:#f3e8ff; color:#6b21a8;">${esc(s.mucNop)}</span>`
+          : "";
         return `
           <div class="sub-item ${isAct}" data-id="${esc(s.maBaiNop)}" onclick="selectSubmission('${esc(s.maBaiNop)}')">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
@@ -1323,7 +1420,7 @@
               ${gradeTag}
             </div>
             <div class="muted" style="font-size:0.78rem; margin-top:3px;">
-              Lớp ${esc(s.lop)} • ${esc(s.thoiGianNop)} ${timeBadge}
+              Lớp ${esc(s.lop)} ${mucTag} • ${esc(s.thoiGianNop)} ${timeBadge}
             </div>
             <div class="muted" style="font-size:0.78rem;">${s.soAnh} ảnh${s.noiDungVanBan ? " + Văn bản" : ""}</div>
           </div>`;
@@ -1419,7 +1516,7 @@
       pane.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
           <div>
-            <h3 style="margin:0;">${esc(s.hoTen)} — Lớp ${esc(s.lop)}</h3>
+            <h3 style="margin:0;">${esc(s.hoTen)} — Lớp ${esc(s.lop)}${s.mucNop ? ` <span class="badge" style="background:#f3e8ff; color:#6b21a8; vertical-align:middle;">${esc(s.mucNop)}</span>` : ""}</h3>
             <div class="muted" style="margin-top:3px;">
               Nộp lúc: <strong>${esc(s.thoiGianNop)}</strong> •
               <span class="badge ${s.trangThaiNop === "Nộp muộn" ? "badge-amber" : "badge-green"}">${esc(s.trangThaiNop)}</span>
@@ -1842,8 +1939,162 @@
       renderAnswerFilesPreview();
 
       loadQuizBuilderFromAssignment(a);
+      loadPartsBuilderFromAssignment(a);
 
       modal.classList.add("open");
+    }
+
+    function togglePartsBuilderUI() {
+      const on = document.getElementById("fPartsEnabled").checked;
+      document.getElementById("fPartsBuilderBody").classList.toggle("hidden", !on);
+      if (on && EDIT_PARTS.length === 0) {
+        addSinglePartRow();
+      }
+      renderPartsBuilderList();
+    }
+
+    function loadPartsBuilderFromAssignment(a) {
+      const raw = (a && Array.isArray(a.phanMuc)) ? a.phanMuc : [];
+      ACTIVE_PART_PASTE_IDX = -1;
+      EDIT_PARTS = raw.map((p, i) => ({
+        id: p.id || `part_${Date.now()}_${i}`,
+        ten: p.ten || `Mục ${i + 1}`,
+        moTa: p.moTa || "",
+        thangDiem: p.thangDiem || "",
+        dapAnText: p.dapAnText || "",
+        dapAnFiles: Array.isArray(p.dapAnFiles) ? p.dapAnFiles.map((x) => Object.assign({}, x)) : [],
+        pendingFiles: []
+      }));
+      document.getElementById("fPartsEnabled").checked = EDIT_PARTS.length > 0;
+      togglePartsBuilderUI();
+    }
+
+    function quickGenerateParts() {
+      const prefix = document.getElementById("fPartsQuickPrefix").value || "Câu ";
+      const count = Math.max(1, Math.min(30, Number(document.getElementById("fPartsQuickCount").value) || 4));
+      for (let i = 1; i <= count; i++) {
+        const name = prefix + i;
+        if (!EDIT_PARTS.some((p) => p.ten.toLowerCase() === name.trim().toLowerCase())) {
+          EDIT_PARTS.push({
+            id: `part_${Date.now()}_${i}`,
+            ten: name.trim(),
+            moTa: "",
+            thangDiem: "",
+            dapAnText: "",
+            dapAnFiles: [],
+            pendingFiles: []
+          });
+        }
+      }
+      renderPartsBuilderList();
+    }
+
+    function addSinglePartRow() {
+      const idx = EDIT_PARTS.length + 1;
+      EDIT_PARTS.push({
+        id: `part_${Date.now()}_${idx}`,
+        ten: `Câu ${idx}`,
+        moTa: "",
+        thangDiem: "",
+        dapAnText: "",
+        dapAnFiles: [],
+        pendingFiles: []
+      });
+      renderPartsBuilderList();
+    }
+
+    function removePartRow(idx) {
+      EDIT_PARTS.splice(idx, 1);
+      if (ACTIVE_PART_PASTE_IDX === idx) ACTIVE_PART_PASTE_IDX = -1;
+      else if (ACTIVE_PART_PASTE_IDX > idx) ACTIVE_PART_PASTE_IDX--;
+      renderPartsBuilderList();
+    }
+
+    function setActivePastePart(idx) {
+      ACTIVE_PART_PASTE_IDX = idx;
+      document.querySelectorAll(".part-builder-card").forEach((el, i) => {
+        el.style.borderColor = (i === idx) ? "#7c3aed" : "#fde68a";
+      });
+    }
+
+    async function handlePartAnswerFiles(idx, fileList) {
+      const part = EDIT_PARTS[idx];
+      if (!part) return;
+      const files = Array.from(fileList || []);
+      for (const file of files) {
+        if (part.dapAnFiles.length + part.pendingFiles.length >= 4) {
+          alert("Mỗi mục đính kèm tối đa 4 file ảnh/PDF đáp án.");
+          break;
+        }
+        try {
+          if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+            if (file.size > 12 * 1024 * 1024) {
+              alert(`File PDF "${file.name}" quá lớn (>12MB).`);
+              continue;
+            }
+            const dataUrl = await readFileAsDataUrl(file);
+            part.pendingFiles.push({ name: file.name || "DapAn.pdf", mimeType: "application/pdf", base64Data: dataUrl, previewUrl: "" });
+          } else if (file.type.startsWith("image/")) {
+            const compressed = await compressAnswerImage(file);
+            const fname = (file.name && file.name !== "image.png") ? file.name : `${part.ten}_DA_${part.pendingFiles.length + 1}.jpg`;
+            part.pendingFiles.push({ name: fname, mimeType: compressed.mimeType, base64Data: compressed.dataUrl, previewUrl: compressed.dataUrl });
+          }
+        } catch (err) {
+          alert("Lỗi đọc file: " + err.message);
+        }
+      }
+      renderPartsBuilderList();
+    }
+
+    function removePartSavedFile(pIdx, fIdx) {
+      EDIT_PARTS[pIdx].dapAnFiles.splice(fIdx, 1);
+      renderPartsBuilderList();
+    }
+
+    function removePartPendingFile(pIdx, fIdx) {
+      EDIT_PARTS[pIdx].pendingFiles.splice(fIdx, 1);
+      renderPartsBuilderList();
+    }
+
+    function renderPartsBuilderList() {
+      const box = document.getElementById("fPartsList");
+      if (!box) return;
+      if (EDIT_PARTS.length === 0) {
+        box.innerHTML = `<div class="muted" style="font-size:0.82rem;">Chưa có mục nào. Bấm <strong>+ Tạo hàng loạt</strong> hoặc <strong>+ Thêm 1 mục</strong> ở trên.</div>`;
+        return;
+      }
+      box.innerHTML = EDIT_PARTS.map((p, idx) => {
+        const savedChips = p.dapAnFiles.map((f, fi) =>
+          `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; background:#f1f5f9; border:1px solid #cbd5e1; font-size:0.75rem;">
+            <a href="${esc(f.url || "#")}" target="_blank" rel="noopener" style="text-decoration:none; color:#1d4ed8; font-weight:600;">${esc(f.name)}</a>
+            <button type="button" onclick="event.stopPropagation(); removePartSavedFile(${idx},${fi})" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:700;">×</button>
+          </span>`
+        ).join("");
+        const pendingChips = p.pendingFiles.map((f, fi) =>
+          `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; background:#f5f3ff; border:1px solid #a78bfa; font-size:0.75rem;">
+            <span>${esc(f.name)} (mới)</span>
+            <button type="button" onclick="event.stopPropagation(); removePartPendingFile(${idx},${fi})" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:700;">×</button>
+          </span>`
+        ).join("");
+        return `
+          <div class="part-builder-card" onclick="setActivePastePart(${idx})" style="background:#fff; border:1.5px solid ${ACTIVE_PART_PASTE_IDX === idx ? "#7c3aed" : "#fde68a"}; border-radius:10px; padding:10px;">
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+              <strong style="color:#92400e; font-size:0.84rem;">#${idx + 1}</strong>
+              <input type="text" value="${esc(p.ten)}" placeholder="VD: Câu 1 hoặc Đề 1" style="width:150px; padding:5px 8px; font-size:0.84rem; font-weight:600;" oninput="EDIT_PARTS[${idx}].ten=this.value" />
+              <input type="text" value="${esc(p.thangDiem)}" placeholder="Điểm (VD: 2.0)" style="width:105px; padding:5px 8px; font-size:0.82rem;" oninput="EDIT_PARTS[${idx}].thangDiem=this.value" />
+              <input type="text" value="${esc(p.moTa)}" placeholder="Ghi chú yêu cầu riêng (tuỳ chọn)..." style="flex:1; min-width:140px; padding:5px 8px; font-size:0.82rem;" oninput="EDIT_PARTS[${idx}].moTa=this.value" />
+              <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); removePartRow(${idx})">Xoá</button>
+            </div>
+            <textarea rows="2" placeholder="Đáp án chữ / biểu điểm riêng của ${esc(p.ten)} (tuỳ chọn nếu gửi ảnh/PDF)..." style="font-size:0.82rem; margin-bottom:6px;" oninput="EDIT_PARTS[${idx}].dapAnText=this.value">${esc(p.dapAnText)}</textarea>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <label class="btn btn-outline btn-sm" style="cursor:pointer; margin:0; font-size:0.76rem; padding:4px 8px;">
+                📎 Chọn ảnh/PDF đáp án (${esc(p.ten)})
+                <input type="file" accept="image/*,.pdf,application/pdf" multiple style="display:none;" onchange="handlePartAnswerFiles(${idx}, this.files); this.value='';" />
+              </label>
+              ${savedChips}${pendingChips}
+            </div>
+          </div>`;
+      }).join("");
     }
 
     function toggleQuizBuilderUI() {
@@ -2237,8 +2488,13 @@
       }
       if (pastedImages.length > 0) {
         e.preventDefault();
-        handleAnswerFileSelect(pastedImages);
-        showToast(`Đã dán ${pastedImages.length} ảnh chụp đáp án!`);
+        if (ACTIVE_PART_PASTE_IDX >= 0 && document.getElementById("fPartsEnabled").checked && EDIT_PARTS[ACTIVE_PART_PASTE_IDX]) {
+          handlePartAnswerFiles(ACTIVE_PART_PASTE_IDX, pastedImages);
+          showToast(`Đã dán ${pastedImages.length} ảnh đáp án cho [${EDIT_PARTS[ACTIVE_PART_PASTE_IDX].ten}]!`);
+        } else {
+          handleAnswerFileSelect(pastedImages);
+          showToast(`Đã dán ${pastedImages.length} ảnh chụp đáp án!`);
+        }
       }
     });
 
@@ -2403,7 +2659,17 @@
         dapAnFiles: EDIT_ANSWER_FILES,
         choXemDapAn: document.getElementById("fChoXemDapAn").value,
         choXemNhanXet: document.getElementById("fChoXemNhanXet").value,
-        cauHinhPhieu: collectQuizBuilderPayload()
+        cauHinhPhieu: collectQuizBuilderPayload(),
+        phanMuc: document.getElementById("fPartsEnabled").checked
+          ? EDIT_PARTS.filter((p) => String(p.ten || "").trim() !== "").map((p) => ({
+              id: p.id,
+              ten: p.ten.trim(),
+              moTa: (p.moTa || "").trim(),
+              thangDiem: (p.thangDiem || "").trim(),
+              dapAnText: p.dapAnText || "",
+              dapAnFiles: p.dapAnFiles || []
+            }))
+          : []
       };
 
       try {
@@ -2411,6 +2677,7 @@
         if (!res.ok) throw new Error(res.error || "Không lưu được bài tập.");
 
         const finalMaBt = res.maBaiTap;
+        let needResaveAfterUpload = false;
         if (PENDING_ANSWER_FILES.length > 0) {
           const uploadedList = EDIT_ANSWER_FILES.slice();
           for (let i = 0; i < PENDING_ANSWER_FILES.length; i++) {
@@ -2427,8 +2694,47 @@
             if (!upRes.ok) throw new Error(upRes.error || "Không tải được file đáp án.");
             uploadedList.push(upRes.file);
           }
-          assignment.maBaiTap = finalMaBt;
           assignment.dapAnFiles = uploadedList;
+          needResaveAfterUpload = true;
+        }
+
+        if (document.getElementById("fPartsEnabled").checked) {
+          const finalParts = [];
+          for (let pIdx = 0; pIdx < EDIT_PARTS.length; pIdx++) {
+            const pt = EDIT_PARTS[pIdx];
+            if (!String(pt.ten || "").trim()) continue;
+            const partFiles = (pt.dapAnFiles || []).slice();
+            if (pt.pendingFiles && pt.pendingFiles.length > 0) {
+              for (let fi = 0; fi < pt.pendingFiles.length; fi++) {
+                const pf = pt.pendingFiles[fi];
+                if (submitBtn) submitBtn.textContent = `⏳ Tải đáp án ${pt.ten} (${fi + 1}/${pt.pendingFiles.length})...`;
+                const upRes = await apiPost({
+                  action: "uploadAssignmentAnswerFile",
+                  pin: TEACHER_PIN,
+                  maBaiTap: finalMaBt,
+                  fileName: pf.name,
+                  mimeType: pf.mimeType,
+                  base64Data: pf.base64Data
+                });
+                if (!upRes.ok) throw new Error(upRes.error || "Không tải được file đáp án mục " + pt.ten);
+                partFiles.push(upRes.file);
+              }
+              needResaveAfterUpload = true;
+            }
+            finalParts.push({
+              id: pt.id,
+              ten: pt.ten.trim(),
+              moTa: (pt.moTa || "").trim(),
+              thangDiem: (pt.thangDiem || "").trim(),
+              dapAnText: pt.dapAnText || "",
+              dapAnFiles: partFiles
+            });
+          }
+          assignment.phanMuc = finalParts;
+        }
+
+        if (needResaveAfterUpload) {
+          assignment.maBaiTap = finalMaBt;
           const res2 = await apiPost({ action: "saveAssignment", pin: TEACHER_PIN, assignment });
           if (!res2.ok) throw new Error(res2.error || "Không cập nhật được danh sách file đáp án.");
         }
