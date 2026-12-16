@@ -579,10 +579,28 @@
       color: var(--text);
     }
     .part-pill-btn:hover { border-color: #3b82f6; background: #eff6ff; }
+    .part-pill-btn.has-draft {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
     .part-pill-btn.active {
       border-color: #7c3aed;
       background: #f5f3ff;
       box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.15);
+    }
+    .part-draft-summary {
+      margin-top: 10px;
+      padding: 8px 11px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      color: #065f46;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     /* Progress & Receipt */
@@ -793,6 +811,7 @@
 
           <!-- Khu vực nhập tự luận (ẩn khi chưa chọn câu/đề ở bài tập có chia mục) -->
           <div id="essayInputContainer">
+          <div id="partLockedNotice" class="status-banner warning hidden" style="margin-bottom:12px;"></div>
           <!-- Ảnh bài viết tay -->
           <div id="imageSection">
           <label class="field-label">
@@ -874,8 +893,9 @@
       <p class="muted" style="margin:0;">Bài làm của em đã được lưu tự động vào hệ thống của giáo viên.</p>
       <div id="receiptTable" class="receipt-table"></div>
       <div id="receiptQuizScoreBox" class="quiz-score-card hidden"></div>
-      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px;">
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px;" id="receiptActionsBar">
         <button type="button" id="receiptAnswerBtn" class="btn-answer hidden" onclick="loadReceiptSuggestedAnswer()">📖 Xem đáp án gợi ý</button>
+        <div id="receiptPartAnswersWrap" class="hidden" style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;"></div>
         <button type="button" id="receiptAnotherBtn" class="btn-secondary" onclick="resetForAnotherSubmission()">Nộp bài khác / Xem trạng thái</button>
       </div>
       <div id="receiptAnswerBox" class="answer-box hidden"></div>
@@ -903,6 +923,7 @@
     let STUDENT_QUIZ_ANSWERS = { p1: {}, p2: {}, p3: {} };
     let SELECTED_PART_NAME = "";
     let SUBMITTED_PARTS_MAP = {};
+    let PART_DRAFTS = {}; // { [partName]: { images: [...], text: "" } }
 
     function resolveApiUrl() {
       const qs = new URLSearchParams(window.location.search);
@@ -1135,9 +1156,63 @@
       document.getElementById("submitBtn").disabled = !canSubmit;
       SELECTED_PART_NAME = "";
       SUBMITTED_PARTS_MAP = {};
+      PART_DRAFTS = {};
+      SELECTED_IMAGES = [];
+      renderPreviewGrid();
+      document.getElementById("textAnswer").value = "";
+      updateCharCount();
       renderStudentQuizSheet(bt);
       renderPartSelector(bt);
       renderClassDropdown(bt);
+    }
+
+    function syncCurrentPartDraft(bt) {
+      const targetBt = bt || getSelectedAssignment();
+      if (!targetBt || !Array.isArray(targetBt.phanMuc) || targetBt.phanMuc.length === 0) return;
+      if (!SELECTED_PART_NAME) return;
+      PART_DRAFTS[SELECTED_PART_NAME] = {
+        images: SELECTED_IMAGES.slice(),
+        text: document.getElementById("textAnswer").value
+      };
+    }
+
+    function getDraftedPartItems(bt) {
+      const targetBt = bt || getSelectedAssignment();
+      if (!targetBt || !Array.isArray(targetBt.phanMuc) || targetBt.phanMuc.length === 0) return [];
+      syncCurrentPartDraft(targetBt);
+      return targetBt.phanMuc
+        .map((p) => {
+          const d = PART_DRAFTS[p.ten] || { images: [], text: "" };
+          return {
+            ten: p.ten,
+            images: Array.isArray(d.images) ? d.images : [],
+            text: String(d.text || "")
+          };
+        })
+        .filter((item) => item.images.length > 0 || item.text.trim() !== "");
+    }
+
+    function refreshSubmitButtonLabel(bt) {
+      const targetBt = bt || getSelectedAssignment();
+      const btnTxt = document.getElementById("submitBtnText");
+      if (!btnTxt) return;
+      const parts = (targetBt && Array.isArray(targetBt.phanMuc)) ? targetBt.phanMuc : [];
+      if (parts.length === 0) {
+        btnTxt.textContent = "Nộp Bài Làm Ngay";
+        return;
+      }
+      const drafted = getDraftedPartItems(targetBt);
+      if (drafted.length > 0) {
+        const names = drafted.length <= 3
+          ? drafted.map((d) => d.ten).join(", ")
+          : `${drafted.length} phần`;
+        const totalImgs = drafted.reduce((s, d) => s + d.images.length, 0);
+        btnTxt.textContent = `Nộp Bài Ngay (${names}${totalImgs ? ` • ${totalImgs} ảnh` : ""})`;
+      } else {
+        btnTxt.textContent = SELECTED_PART_NAME
+          ? `Chụp / gõ bài cho [${SELECTED_PART_NAME}] để nộp`
+          : "👆 Chọn Câu / Đề & chụp ảnh để nộp 1 lần";
+      }
     }
 
     function updateEssaySectionLayout(bt) {
@@ -1165,6 +1240,18 @@
       essaySec.classList.toggle("essay-block-active", Boolean(anyEssayInput && (qEnabled || hasParts)));
       if (essayInputWrap) {
         essayInputWrap.classList.toggle("hidden", !showEssayInputs || (p4DisabledByQuiz && !hasParts));
+      }
+
+      const lockedBox = document.getElementById("partLockedNotice");
+      if (lockedBox) {
+        const alreadyDone = Boolean(hasParts && SELECTED_PART_NAME && SUBMITTED_PARTS_MAP[SELECTED_PART_NAME] && bt.choPhepNopLai !== "CO");
+        if (alreadyDone) {
+          lockedBox.textContent = `🔒 Em đã nộp [${SELECTED_PART_NAME}] trước đó và bài tập không cho nộp lại. Hãy bấm xem đáp án ở Bước 2 hoặc chọn câu/đề chưa nộp ở trên.`;
+          lockedBox.classList.remove("hidden");
+        } else {
+          lockedBox.classList.add("hidden");
+          lockedBox.textContent = "";
+        }
       }
 
       if (imgLabel) {
@@ -1197,15 +1284,13 @@
 
     function renderPartSelector(bt) {
       const box = document.getElementById("partSelectorSection");
-      const btnTxt = document.getElementById("submitBtnText");
       const parts = (bt && Array.isArray(bt.phanMuc)) ? bt.phanMuc : [];
-      const qEnabled = Boolean(bt && bt.phieuCauHinh && bt.phieuCauHinh.enabled);
 
       if (parts.length === 0) {
         SELECTED_PART_NAME = "";
         box.classList.add("hidden");
         box.innerHTML = "";
-        if (btnTxt) btnTxt.textContent = "Nộp Bài Làm Ngay";
+        refreshSubmitButtonLabel(bt);
         updateEssaySectionLayout(bt);
         return;
       }
@@ -1213,29 +1298,50 @@
       if (SELECTED_PART_NAME && !parts.some((p) => p.ten === SELECTED_PART_NAME)) {
         SELECTED_PART_NAME = "";
       }
+      syncCurrentPartDraft(bt);
 
       const activePart = SELECTED_PART_NAME
         ? (parts.find((p) => p.ten === SELECTED_PART_NAME) || null)
         : null;
       const cardsHtml = parts.map((p) => {
         const isAct = p.ten === SELECTED_PART_NAME ? "active" : "";
+        const d = PART_DRAFTS[p.ten] || { images: [], text: "" };
+        const draftImgCount = Array.isArray(d.images) ? d.images.length : 0;
+        const hasDraftText = String(d.text || "").trim() !== "";
+        const hasDraft = draftImgCount > 0 || hasDraftText;
         const subInfo = SUBMITTED_PARTS_MAP[p.ten];
-        const statusTxt = subInfo
-          ? `<span style="color:#15803d; font-weight:700; font-size:0.74rem;">✓ Đã nộp${subInfo.diem ? ` (${escapeHtml(subInfo.diem)}đ)` : ""}</span>`
-          : `<span class="muted" style="font-size:0.74rem;">Chưa nộp</span>`;
+
+        let statusTxt = `<span class="muted" style="font-size:0.74rem;">Chưa chụp</span>`;
+        if (hasDraft) {
+          const bits = [];
+          if (draftImgCount > 0) bits.push(`📷 ${draftImgCount} ảnh`);
+          if (hasDraftText) bits.push("📝 có chữ");
+          statusTxt = `<span style="color:#1d4ed8; font-weight:700; font-size:0.74rem;">${bits.join(" + ")} (chờ nộp)</span>`;
+        } else if (subInfo) {
+          statusTxt = `<span style="color:#15803d; font-weight:700; font-size:0.74rem;">✓ Đã nộp${subInfo.diem ? ` (${escapeHtml(subInfo.diem)}đ)` : ""}</span>`;
+        }
+
         const ptTxt = p.thangDiem ? ` <span class="muted" style="font-size:0.74rem;">(${escapeHtml(p.thangDiem)}đ)</span>` : "";
         return `
-          <button type="button" class="part-pill-btn ${isAct}" onclick="selectSubmissionPart('${escapeHtml(p.ten)}')">
+          <button type="button" class="part-pill-btn ${hasDraft ? "has-draft" : ""} ${isAct}" onclick="selectSubmissionPart('${escapeHtml(p.ten)}')">
             <div style="font-weight:700; font-size:0.88rem;">${escapeHtml(p.ten)}${ptTxt}</div>
             <div style="margin-top:2px;">${statusTxt}</div>
           </button>`;
       }).join("");
 
+      const drafted = getDraftedPartItems(bt);
+      const draftSummaryHtml = drafted.length > 0
+        ? `<div class="part-draft-summary">
+             <span>✅ Đã ghi nhận sẵn <strong>${drafted.length} phần</strong>: ${drafted.map((d) => `<strong>${escapeHtml(d.ten)}</strong> (${d.images.length} ảnh)`).join(" • ")}</span>
+             <span>Chọn câu khác để chụp tiếp hoặc bấm <strong>Nộp bài</strong> bên dưới!</span>
+           </div>`
+        : "";
+
       let partNoticeHtml = "";
       if (!activePart) {
         partNoticeHtml = `
           <div style="margin-top:10px; padding:10px 12px; background:#fff; border:1.5px dashed #f59e0b; border-radius:10px; font-size:0.86rem; color:#92400e; text-align:center;">
-            👆 <strong>Chưa chọn câu / đề:</strong> Em hãy bấm vào một <strong>Câu</strong> hoặc <strong>Đề</strong> ở trên để mở khung chụp ảnh / gửi bài làm.
+            👆 Bấm chọn từng <strong>Câu</strong> hoặc <strong>Đề</strong> ở trên rồi chụp ảnh — hệ thống tự ghi nhận từng câu, làm xong hết chỉ cần bấm <strong>Nộp bài 1 lần</strong>!
           </div>`;
       } else if (activePart.moTa) {
         partNoticeHtml = `
@@ -1247,23 +1353,33 @@
       box.innerHTML = `
         <div class="part-picker-box">
           <div style="font-weight:700; color:#92400e; font-size:0.89rem;">
-            🗂️ Chọn Câu hoặc Đề Tự luận cần nộp (bấm chọn mới mở khung chụp / gửi ảnh):
+            🗂️ Chọn từng Câu / Đề để chụp hình (tự ghi nhận lần lượt — cuối cùng chỉ cần bấm Nộp bài 1 lần):
           </div>
           <div class="part-picker-grid">${cardsHtml}</div>
+          ${draftSummaryHtml}
           ${partNoticeHtml}
         </div>`;
       box.classList.remove("hidden");
-      if (btnTxt) {
-        btnTxt.textContent = SELECTED_PART_NAME
-          ? `Nộp Tự Luận [${SELECTED_PART_NAME}]`
-          : "👆 Chọn Câu / Đề ở trên để nộp";
-      }
+      refreshSubmitButtonLabel(bt);
       updateEssaySectionLayout(bt);
     }
 
     function selectSubmissionPart(partName) {
+      const bt = getSelectedAssignment();
+      syncCurrentPartDraft(bt);
+
       SELECTED_PART_NAME = (SELECTED_PART_NAME === partName) ? "" : partName;
-      renderPartSelector(getSelectedAssignment());
+      if (SELECTED_PART_NAME) {
+        const d = PART_DRAFTS[SELECTED_PART_NAME] || { images: [], text: "" };
+        SELECTED_IMAGES = Array.isArray(d.images) ? d.images.slice() : [];
+        document.getElementById("textAnswer").value = String(d.text || "");
+      } else {
+        SELECTED_IMAGES = [];
+        document.getElementById("textAnswer").value = "";
+      }
+      renderPreviewGrid();
+      document.getElementById("charCount").textContent = document.getElementById("textAnswer").value.length;
+      renderPartSelector(bt);
       checkStudentStatusNow();
       if (SELECTED_PART_NAME) {
         const wrap = document.getElementById("essayInputContainer");
@@ -1621,6 +1737,11 @@
       });
       dz.addEventListener("drop", (e) => {
         if (e.dataTransfer && e.dataTransfer.files) {
+          const bt = getSelectedAssignment();
+          if (bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0 && !SELECTED_PART_NAME) {
+            alert("Em hãy bấm chọn Câu hoặc Đề cần gửi trước khi thả ảnh vào nhé!");
+            return;
+          }
           handleFilesSelected(e.dataTransfer.files);
         }
       });
@@ -1628,11 +1749,31 @@
       document.addEventListener("paste", (e) => {
         if (!e.clipboardData || !e.clipboardData.files || e.clipboardData.files.length === 0) return;
         const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
-        if (imgs.length > 0) handleFilesSelected(imgs);
+        if (imgs.length > 0) {
+          const bt = getSelectedAssignment();
+          if (bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0 && !SELECTED_PART_NAME) {
+            alert("Em hãy bấm chọn Câu hoặc Đề cần dán ảnh trước nhé!");
+            return;
+          }
+          handleFilesSelected(imgs);
+        }
       });
     }
 
+    function onCurrentPartChanged() {
+      const bt = getSelectedAssignment();
+      if (bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0) {
+        syncCurrentPartDraft(bt);
+        renderPartSelector(bt);
+      }
+    }
+
     async function handleFilesSelected(fileList) {
+      const bt = getSelectedAssignment();
+      if (bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0 && !SELECTED_PART_NAME) {
+        alert("Em hãy bấm chọn Câu hoặc Đề trước khi chụp / chọn ảnh!");
+        return;
+      }
       const maxFiles = (window.SYSTEM_CONFIG && window.SYSTEM_CONFIG.MAX_FILES_PER_SUBMIT) || 12;
       const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
       if (files.length === 0) return;
@@ -1662,6 +1803,7 @@
         }
       }
       renderPreviewGrid();
+      onCurrentPartChanged();
     }
 
     function compressImageFile(file, maxDim, quality) {
@@ -1717,6 +1859,7 @@
         item.dataUrl = dataUrl;
         item.sizeKB = Math.round((dataUrl.length * 3) / 4 / 1024);
         renderPreviewGrid();
+        onCurrentPartChanged();
       };
       img.src = item.dataUrl;
     }
@@ -1728,11 +1871,13 @@
       SELECTED_IMAGES[index] = SELECTED_IMAGES[target];
       SELECTED_IMAGES[target] = tmp;
       renderPreviewGrid();
+      onCurrentPartChanged();
     }
 
     function removeImage(index) {
       SELECTED_IMAGES.splice(index, 1);
       renderPreviewGrid();
+      onCurrentPartChanged();
     }
 
     function renderPreviewGrid() {
@@ -1796,11 +1941,94 @@
     }
 
     function updateCharCount() {
-      const len = document.getElementById("textAnswer").value.length;
+      const val = document.getElementById("textAnswer").value;
+      const len = val.length;
       document.getElementById("charCount").textContent = len;
+      const bt = getSelectedAssignment();
+      if (bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0 && SELECTED_PART_NAME) {
+        const prevHad = Boolean(PART_DRAFTS[SELECTED_PART_NAME] && String(PART_DRAFTS[SELECTED_PART_NAME].text || "").trim());
+        const nowHas = Boolean(val.trim());
+        syncCurrentPartDraft(bt);
+        if (prevHad !== nowHas) {
+          renderPartSelector(bt);
+        } else {
+          refreshSubmitButtonLabel(bt);
+        }
+      }
     }
 
     // ===================== SUBMIT WORKFLOW =====================
+    async function uploadOneSubmissionRecord(params) {
+      const { bt, mucNop, lop, hoTen, images, textVal, quizPayload, onStep } = params;
+      onStep(mucNop ? `[${mucNop}] Đang tạo hồ sơ bài nộp...` : "Bước 1: Đang tạo hồ sơ bài nộp...");
+      const startRes = await apiPost({
+        action: "submitStart",
+        maBaiTap: bt.maBaiTap,
+        mucNop: mucNop || "",
+        lop: lop,
+        hoTen: hoTen,
+        noiDungVanBan: textVal,
+        expectedFiles: images.length,
+        phieuTraLoi: quizPayload
+      });
+      if (!startRes.ok) throw new Error((mucNop ? `[${mucNop}] ` : "") + (startRes.error || "Không thể khởi tạo bài nộp."));
+      onStep();
+
+      const uploadedFiles = [];
+      for (let i = 0; i < images.length; i++) {
+        onStep(
+          mucNop
+            ? `[${mucNop}] Đang tải ảnh ${i + 1}/${images.length} lên Google Drive...`
+            : `Đang tải ảnh ${i + 1}/${images.length} lên Google Drive...`
+        );
+        const imgItem = images[i];
+        let upRes = null;
+        let lastErr = null;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            upRes = await apiPost({
+              action: "uploadFile",
+              submissionId: startRes.submissionId,
+              folderId: startRes.folderId,
+              lop: lop,
+              hoTen: hoTen,
+              mucNop: mucNop || "",
+              fileIndex: i + 1,
+              mimeType: imgItem.mimeType,
+              base64Data: imgItem.dataUrl
+            });
+            if (upRes && upRes.ok) break;
+            lastErr = new Error((upRes && upRes.error) || "Lỗi tải ảnh");
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!upRes || !upRes.ok) throw lastErr || new Error(`Không tải được ảnh ${i + 1}`);
+        uploadedFiles.push(upRes.file);
+        onStep();
+      }
+
+      onStep(mucNop ? `[${mucNop}] Đang lưu hoàn tất...` : "Đang hoàn tất & cấp biên nhận...");
+      const finRes = await apiPost({
+        action: "submitFinish",
+        submissionId: startRes.submissionId,
+        files: uploadedFiles
+      });
+      if (!finRes.ok) throw new Error((mucNop ? `[${mucNop}] ` : "") + (finRes.error || "Lỗi hoàn tất bài nộp."));
+      onStep();
+
+      return {
+        submissionId: startRes.submissionId,
+        mucNop: startRes.mucNop || mucNop || "",
+        tieuDeBaiTap: startRes.tieuDeBaiTap || bt.tieuDe,
+        thoiGianNop: startRes.thoiGianNop,
+        trangThaiNop: startRes.trangThaiNop,
+        soAnh: uploadedFiles.length,
+        hasText: Boolean(textVal),
+        quizFeedback: startRes.quizFeedback || null
+      };
+    }
+
     async function handleSubmit(e) {
       e.preventDefault();
       const bt = getSelectedAssignment();
@@ -1825,22 +2053,121 @@
       document.getElementById("studentSearchInput").value = hoTen;
 
       const hasParts = Boolean(bt.phanMuc && bt.phanMuc.length > 0);
-      if (hasParts && !SELECTED_PART_NAME) {
-        const partBox = document.getElementById("partSelectorSection");
-        if (partBox) partBox.scrollIntoView({ behavior: "smooth", block: "center" });
-        alert("Vui lòng bấm chọn một Câu hoặc Đề cần nộp ở Bước 3 trước khi gửi bài.");
+      const quizEnabled = Boolean(bt.phieuCauHinh && bt.phieuCauHinh.enabled);
+      const hasQuizAns = quizEnabled && hasAnyStudentQuizAnswer();
+
+      if (hasParts) {
+        const drafted = getDraftedPartItems(bt);
+        if (drafted.length === 0) {
+          const partBox = document.getElementById("partSelectorSection");
+          if (partBox) partBox.scrollIntoView({ behavior: "smooth", block: "center" });
+          alert("Em hãy bấm chọn từng Câu hoặc Đề ở Bước 3 và chụp ảnh (hoặc gõ lời giải) rồi bấm Nộp bài!");
+          return;
+        }
+        for (const item of drafted) {
+          if (SUBMITTED_PARTS_MAP[item.ten] && bt.choPhepNopLai !== "CO") {
+            alert(`Mục [${item.ten}] em đã nộp trước đó và bài tập không cho phép nộp lại. Vui lòng xoá ảnh ở mục [${item.ten}] trước khi gửi.`);
+            selectSubmissionPart(item.ten);
+            return;
+          }
+          if (bt.yeuCauAnh === "CO" && item.images.length === 0) {
+            alert(`Mục [${item.ten}] bắt buộc phải chụp/chọn ít nhất 1 ảnh bài làm.`);
+            selectSubmissionPart(item.ten);
+            return;
+          }
+          if (bt.yeuCauVanBan === "CO" && !item.text.trim()) {
+            alert(`Mục [${item.ten}] bắt buộc phải nhập nội dung câu trả lời.`);
+            selectSubmissionPart(item.ten);
+            return;
+          }
+        }
+
+        localStorage.setItem("LAST_STUDENT_CLASS", lop);
+        localStorage.setItem("LAST_STUDENT_NAME", hoTen);
+
+        const submitBtn = document.getElementById("submitBtn");
+        const progressBox = document.getElementById("progressBox");
+        submitBtn.disabled = true;
+        progressBox.classList.remove("hidden");
+
+        const totalSteps = drafted.reduce((sum, item) => sum + 2 + item.images.length, 0);
+        let doneSteps = 0;
+        const setProgressLabel = (label) => {
+          if (label) {
+            const pct = Math.min(100, Math.round((doneSteps / totalSteps) * 100));
+            document.getElementById("progressLabel").textContent = label;
+            document.getElementById("progressPct").textContent = pct + "%";
+            document.getElementById("progressBarFill").style.width = pct + "%";
+          } else {
+            doneSteps++;
+            const pct = Math.min(100, Math.round((doneSteps / totalSteps) * 100));
+            document.getElementById("progressPct").textContent = pct + "%";
+            document.getElementById("progressBarFill").style.width = pct + "%";
+          }
+        };
+
+        try {
+          const submittedList = [];
+          let firstQuizFeedback = null;
+          for (let i = 0; i < drafted.length; i++) {
+            const item = drafted[i];
+            const res = await uploadOneSubmissionRecord({
+              bt,
+              mucNop: item.ten,
+              lop,
+              hoTen,
+              images: item.images,
+              textVal: item.text.trim(),
+              quizPayload: (quizEnabled && i === 0) ? STUDENT_QUIZ_ANSWERS : null,
+              onStep: setProgressLabel
+            });
+            submittedList.push(res);
+            if (!firstQuizFeedback && res.quizFeedback) {
+              firstQuizFeedback = res.quizFeedback;
+            }
+            SUBMITTED_PARTS_MAP[item.ten] = {
+              submissionId: res.submissionId,
+              thoiGianNop: res.thoiGianNop,
+              trangThaiNop: res.trangThaiNop
+            };
+            delete PART_DRAFTS[item.ten];
+          }
+          doneSteps = totalSteps;
+          setProgressLabel("Hoàn tất tất cả!");
+
+          const last = submittedList[submittedList.length - 1];
+          const totalImgs = submittedList.reduce((s, r) => s + r.soAnh, 0);
+          showReceipt({
+            submissionId: submittedList.map((r) => r.submissionId).join(", "),
+            maBaiTap: bt.maBaiTap,
+            mucNop: submittedList.map((r) => r.mucNop).join(", "),
+            submittedPartsList: submittedList,
+            choXemDapAn: bt.choXemDapAn || "KHONG",
+            tieuDeBaiTap: last.tieuDeBaiTap || bt.tieuDe,
+            hoTen,
+            lop,
+            thoiGianNop: last.thoiGianNop,
+            trangThaiNop: last.trangThaiNop,
+            soAnh: totalImgs,
+            hasText: submittedList.some((r) => r.hasText),
+            hasQuizAns: hasQuizAns,
+            quizFeedback: firstQuizFeedback
+          });
+        } catch (err) {
+          alert("Nộp bài chưa thành công: " + (err.message || String(err)));
+          submitBtn.disabled = false;
+          progressBox.classList.add("hidden");
+        }
         return;
       }
 
       if (CURRENT_STUDENT_STATUS && CURRENT_STUDENT_STATUS.found && bt.choPhepNopLai !== "CO") {
-        alert("Em đã nộp " + (SELECTED_PART_NAME ? `[${SELECTED_PART_NAME}] ` : "bài tập này ") + "rồi và bài tập không cho phép nộp lại.");
+        alert("Em đã nộp bài tập này rồi và bài tập không cho phép nộp lại.");
         return;
       }
 
       const textVal = document.getElementById("textAnswer").value.trim();
-      const quizEnabled = Boolean(bt.phieuCauHinh && bt.phieuCauHinh.enabled);
-      const essayEnabledInForm = hasParts || !(quizEnabled && bt.phieuCauHinh.p4 && bt.phieuCauHinh.p4.enabled === false);
-      const hasQuizAns = quizEnabled && hasAnyStudentQuizAnswer();
+      const essayEnabledInForm = !(quizEnabled && bt.phieuCauHinh.p4 && bt.phieuCauHinh.p4.enabled === false);
 
       if (essayEnabledInForm && bt.yeuCauAnh === "CO" && SELECTED_IMAGES.length === 0) {
         alert("Bài tập này bắt buộc phải chụp/chọn ít nhất 1 ảnh bài làm.");
@@ -1866,81 +2193,41 @@
       const totalSteps = 2 + SELECTED_IMAGES.length;
       let doneSteps = 0;
       const updateProgress = (label) => {
+        if (!label) doneSteps++;
         const pct = Math.min(100, Math.round((doneSteps / totalSteps) * 100));
-        document.getElementById("progressLabel").textContent = label;
+        if (label) document.getElementById("progressLabel").textContent = label;
         document.getElementById("progressPct").textContent = pct + "%";
         document.getElementById("progressBarFill").style.width = pct + "%";
       };
 
       try {
-        updateProgress("Bước 1: Đang tạo hồ sơ bài nộp...");
-        const startRes = await apiPost({
-          action: "submitStart",
-          maBaiTap: bt.maBaiTap,
-          mucNop: SELECTED_PART_NAME,
-          lop: lop,
-          hoTen: hoTen,
-          noiDungVanBan: textVal,
-          expectedFiles: SELECTED_IMAGES.length,
-          phieuTraLoi: quizEnabled ? STUDENT_QUIZ_ANSWERS : null
+        const res = await uploadOneSubmissionRecord({
+          bt,
+          mucNop: "",
+          lop,
+          hoTen,
+          images: SELECTED_IMAGES,
+          textVal,
+          quizPayload: quizEnabled ? STUDENT_QUIZ_ANSWERS : null,
+          onStep: updateProgress
         });
-        if (!startRes.ok) throw new Error(startRes.error || "Không thể khởi tạo bài nộp.");
-        doneSteps++;
-
-        const uploadedFiles = [];
-        for (let i = 0; i < SELECTED_IMAGES.length; i++) {
-          updateProgress(`Đang tải ảnh ${i + 1}/${SELECTED_IMAGES.length} lên Google Drive...`);
-          const imgItem = SELECTED_IMAGES[i];
-          let upRes = null;
-          let lastErr = null;
-          for (let attempt = 1; attempt <= 2; attempt++) {
-            try {
-              upRes = await apiPost({
-                action: "uploadFile",
-                submissionId: startRes.submissionId,
-                folderId: startRes.folderId,
-                lop: lop,
-                hoTen: hoTen,
-                mucNop: SELECTED_PART_NAME,
-                fileIndex: i + 1,
-                mimeType: imgItem.mimeType,
-                base64Data: imgItem.dataUrl
-              });
-              if (upRes && upRes.ok) break;
-              lastErr = new Error((upRes && upRes.error) || "Lỗi tải ảnh");
-            } catch (err) {
-              lastErr = err;
-            }
-          }
-          if (!upRes || !upRes.ok) throw lastErr || new Error(`Không tải được ảnh ${i + 1}`);
-          uploadedFiles.push(upRes.file);
-          doneSteps++;
-        }
-
-        updateProgress("Đang hoàn tất & cấp biên nhận...");
-        const finRes = await apiPost({
-          action: "submitFinish",
-          submissionId: startRes.submissionId,
-          files: uploadedFiles
-        });
-        if (!finRes.ok) throw new Error(finRes.error || "Lỗi hoàn tất bài nộp.");
         doneSteps = totalSteps;
         updateProgress("Hoàn tất!");
 
         showReceipt({
-          submissionId: startRes.submissionId,
+          submissionId: res.submissionId,
           maBaiTap: bt.maBaiTap,
-          mucNop: startRes.mucNop || SELECTED_PART_NAME,
+          mucNop: "",
           choXemDapAn: bt.choXemDapAn || "KHONG",
-          tieuDeBaiTap: startRes.tieuDeBaiTap || bt.tieuDe,
+          tieuDeBaiTap: res.tieuDeBaiTap || bt.tieuDe,
           hoTen,
           lop,
-          thoiGianNop: startRes.thoiGianNop,
-          trangThaiNop: startRes.trangThaiNop,
-          soAnh: uploadedFiles.length,
-          hasText: Boolean(textVal),
+          thoiGianNop: res.thoiGianNop,
+          trangThaiNop: res.trangThaiNop,
+          soAnh: res.soAnh,
+          hasText: res.hasText,
           hasQuizAns: hasQuizAns,
-          quizFeedback: startRes.quizFeedback || null
+          quizFeedback: res.quizFeedback || null
         });
       } catch (err) {
         alert("Nộp bài chưa thành công: " + (err.message || String(err)));
@@ -1964,10 +2251,15 @@
         info.hasText ? "Văn bản" : ""
       ].filter(Boolean).join(" + ") || `${info.soAnh} ảnh`;
 
+      const multiParts = Array.isArray(info.submittedPartsList) ? info.submittedPartsList : [];
+      const partSummaryHtml = multiParts.length > 0
+        ? multiParts.map((r) => `<strong>${escapeHtml(r.mucNop)}</strong> (${r.soAnh} ảnh${r.hasText ? " + chữ" : ""})`).join(" • ")
+        : "";
+
       document.getElementById("receiptTable").innerHTML = `
         <div class="receipt-row"><span>Mã biên nhận:</span><strong>${escapeHtml(info.submissionId)}</strong></div>
         <div class="receipt-row"><span>Bài tập:</span><strong>${escapeHtml(info.tieuDeBaiTap)}</strong></div>
-        ${info.mucNop ? `<div class="receipt-row"><span>Mục đã nộp:</span><strong style="color:#6b21a8;">${escapeHtml(info.mucNop)}</strong></div>` : ""}
+        ${partSummaryHtml ? `<div class="receipt-row"><span>Các phần đã nộp:</span><span style="color:#6b21a8;">${partSummaryHtml}</span></div>` : (info.mucNop ? `<div class="receipt-row"><span>Mục đã nộp:</span><strong style="color:#6b21a8;">${escapeHtml(info.mucNop)}</strong></div>` : "")}
         <div class="receipt-row"><span>Học sinh:</span><strong>${escapeHtml(info.hoTen)} (${escapeHtml(info.lop)})</strong></div>
         <div class="receipt-row"><span>Thời gian nộp:</span><strong>${escapeHtml(info.thoiGianNop)}</strong></div>
         <div class="receipt-row"><span>Trạng thái:</span>${statusBadge}</div>
@@ -2019,26 +2311,54 @@
       }
 
       const ansBtn = document.getElementById("receiptAnswerBtn");
+      const partAnsWrap = document.getElementById("receiptPartAnswersWrap");
       const anotherBtn = document.getElementById("receiptAnotherBtn");
       const ansBox = document.getElementById("receiptAnswerBox");
       ansBox.classList.add("hidden");
       ansBox.innerHTML = "";
       if (anotherBtn) {
-        anotherBtn.textContent = info.mucNop
-          ? "➕ Nộp tiếp mục khác / Xem trạng thái"
+        anotherBtn.textContent = (info.mucNop || multiParts.length > 0)
+          ? "➕ Nộp bổ sung phần khác / Xem trạng thái"
           : "Nộp bài khác / Xem trạng thái";
       }
+      if (partAnsWrap) {
+        partAnsWrap.innerHTML = "";
+        partAnsWrap.classList.add("hidden");
+      }
       if (info.choXemDapAn && info.choXemDapAn !== "KHONG") {
-        ansBtn.classList.remove("hidden");
-        const partLbl = info.mucNop ? ` (${info.mucNop})` : "";
-        ansBtn.textContent = info.choXemDapAn === "SAU_HAN_NOP"
-          ? `📖 Xem đáp án gợi ý${partLbl} (mở sau hạn nộp)`
-          : `📖 Xem đáp án gợi ý${partLbl}`;
+        if (multiParts.length > 0 && partAnsWrap) {
+          ansBtn.classList.add("hidden");
+          const suffix = info.choXemDapAn === "SAU_HAN_NOP" ? " (sau hạn)" : "";
+          partAnsWrap.innerHTML = multiParts.map((r) => `
+            <button type="button" class="btn-answer" style="padding:9px 14px; font-size:0.86rem;"
+                    onclick="loadReceiptPartSuggestedAnswer('${escapeHtml(r.mucNop)}', this)">
+              📖 Xem đáp án (${escapeHtml(r.mucNop)})${suffix}
+            </button>`).join("");
+          partAnsWrap.classList.remove("hidden");
+        } else {
+          ansBtn.classList.remove("hidden");
+          const partLbl = info.mucNop ? ` (${info.mucNop})` : "";
+          ansBtn.textContent = info.choXemDapAn === "SAU_HAN_NOP"
+            ? `📖 Xem đáp án gợi ý${partLbl} (mở sau hạn nộp)`
+            : `📖 Xem đáp án gợi ý${partLbl}`;
+        }
       } else {
         ansBtn.classList.add("hidden");
       }
 
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function loadReceiptPartSuggestedAnswer(partName, btnEl) {
+      if (!LAST_SUBMITTED_CONTEXT) return;
+      fetchAndRenderSuggestedAnswer(
+        LAST_SUBMITTED_CONTEXT.maBaiTap,
+        LAST_SUBMITTED_CONTEXT.lop,
+        LAST_SUBMITTED_CONTEXT.hoTen,
+        "receiptAnswerBox",
+        btnEl,
+        partName || ""
+      );
     }
 
     function loadReceiptSuggestedAnswer() {
@@ -2290,6 +2610,7 @@
 
     function resetForAnotherSubmission() {
       SELECTED_IMAGES = [];
+      PART_DRAFTS = {};
       renderPreviewGrid();
       document.getElementById("textAnswer").value = "";
       updateCharCount();
