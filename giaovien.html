@@ -64,15 +64,134 @@
 
     /* Login Card */
     .login-wrap {
-      max-width: 440px;
-      margin: 48px auto;
+      max-width: 410px;
+      margin: 54px auto;
       background: var(--card);
-      padding: 26px;
-      border-radius: 18px;
-      box-shadow: var(--shadow);
+      padding: 30px 28px 24px;
+      border-radius: 20px;
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.08);
       border: 1px solid var(--border);
     }
-    .login-wrap h2 { margin: 0 0 6px; font-size: 1.25rem; }
+    .login-header {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+    .login-badge {
+      width: 54px;
+      height: 54px;
+      margin: 0 auto 12px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border: 1px solid #bfdbfe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.55rem;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+    }
+    .login-wrap h2 {
+      margin: 0 0 6px;
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .login-subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+    .pin-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .pin-input-wrap input {
+      width: 100%;
+      padding: 12px 44px 12px 14px;
+      font-size: 1rem;
+      letter-spacing: 0.08em;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      transition: all 0.15s;
+    }
+    .pin-input-wrap input:focus {
+      background: #fff;
+      border-color: var(--primary-light);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      outline: none;
+    }
+    .pin-toggle-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 1rem;
+      line-height: 1;
+    }
+    .pin-toggle-btn:hover {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+    .login-footer-bar {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px dashed #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+    }
+    .login-conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
+    .login-conn-pill.warn {
+      background: #fff7ed;
+      color: #c2410c;
+      border-color: #fed7aa;
+    }
+    .login-conn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .login-advanced-btn {
+      background: none;
+      border: none;
+      padding: 4px 6px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    .login-advanced-btn:hover {
+      color: var(--primary-light);
+      background: #f1f5f9;
+    }
+    .login-advanced-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
 
     /* Tabs */
     .tabs {
@@ -446,24 +565,38 @@
   <main class="container">
     <!-- MÀN HÌNH ĐĂNG NHẬP -->
     <section id="loginView" class="login-wrap">
-      <h2>Đăng nhập Giáo viên</h2>
-      <p class="muted" style="margin:0 0 16px;">Nhập mã PIN để xem bài làm, thống kê và chấm điểm. (Mặc định ban đầu: <code>123456</code>)</p>
-
-      <div style="margin-bottom:12px;">
-        <label class="fl" for="loginApiInput">Đường link Web App Google Apps Script (<code>.../exec</code>)</label>
-        <input type="text" id="loginApiInput" placeholder="https://script.google.com/macros/s/.../exec" />
-        <div class="muted" style="font-size:0.78rem; margin-top:4px;">Đã cấu hình trong <code>config.js</code> thì trường này sẽ tự điền sẵn.</div>
+      <div class="login-header">
+        <div class="login-badge" aria-hidden="true">🔐</div>
+        <h2>Đăng nhập Giáo viên</h2>
+        <p class="login-subtitle">Nhập mã PIN quản trị để xem thống kê, bài làm và chấm điểm.</p>
       </div>
 
       <div style="margin-bottom:16px;">
         <label class="fl" for="pinInput">Mã PIN giáo viên</label>
-        <input type="password" id="pinInput" placeholder="Nhập mã PIN..." onkeydown="if(event.key==='Enter') loginTeacher()" />
+        <div class="pin-input-wrap">
+          <input type="password" id="pinInput" autocomplete="current-password" placeholder="Nhập mã PIN..." onkeydown="if(event.key==='Enter') loginTeacher()" />
+          <button type="button" id="pinToggleBtn" class="pin-toggle-btn" title="Hiện / Ẩn mã PIN" aria-label="Hiện hoặc ẩn mã PIN" onclick="togglePinVisibility()">👁️</button>
+        </div>
       </div>
 
-      <button type="button" id="loginBtn" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;" onclick="loginTeacher()">
+      <button type="button" id="loginBtn" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px; font-size:0.96rem; border-radius:12px;" onclick="loginTeacher()">
         Đăng nhập hệ thống
       </button>
-      <p id="loginErr" style="color:var(--danger); font-size:0.86rem; margin:10px 0 0;"></p>
+      <p id="loginErr" style="color:var(--danger); font-size:0.84rem; margin:10px 0 0; text-align:center;"></p>
+
+      <div class="login-footer-bar">
+        <span id="loginConnBadge" class="login-conn-pill">
+          <span class="login-conn-dot"></span>
+          <span id="loginConnText">Đã kết nối config.js</span>
+        </span>
+        <button type="button" id="loginApiToggleBtn" class="login-advanced-btn" onclick="toggleLoginApiBox()">Đổi máy chủ Web App</button>
+      </div>
+
+      <div id="loginApiAdvanced" class="login-advanced-box hidden">
+        <label class="fl" for="loginApiInput" style="font-size:0.8rem;">Đường link Web App Google Apps Script (<code>.../exec</code>)</label>
+        <input type="text" id="loginApiInput" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:0.82rem;" />
+        <div class="muted" style="font-size:0.75rem; margin-top:5px;">Tự động lấy từ <code>config.js</code>; chỉ cần nhập nếu muốn ghi đè sang đường link khác.</div>
+      </div>
     </section>
 
     <!-- KHU VỰC QUẢN TRỊ -->
@@ -769,26 +902,6 @@
           </select>
         </div>
 
-        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px; margin-bottom:14px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:#92400e; margin:0;">
-              <input type="checkbox" id="fPartsEnabled" onchange="togglePartsBuilderUI()" style="width:auto;" />
-              🗂️ Chia nhiều Mục / Phần nộp riêng (VD: Câu 1..5 hoặc Đề 1..4 — xem đáp án riêng từng phần)
-            </label>
-          </div>
-          <div id="fPartsBuilderBody" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px solid #fde68a;">
-            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; background:#fff; border:1px solid #fde68a; border-radius:10px; padding:8px 10px;">
-              <span style="font-size:0.8rem; font-weight:600; color:#78350f;">Tạo nhanh:</span>
-              <input type="text" id="fPartsQuickPrefix" value="Câu " placeholder="Câu hoặc Đề " style="width:92px; padding:4px 8px; font-size:0.82rem;" />
-              <input type="number" id="fPartsQuickCount" value="4" min="1" max="30" style="width:64px; padding:4px 8px; font-size:0.82rem;" />
-              <button type="button" class="btn btn-outline btn-sm" onclick="quickGenerateParts()">+ Tạo hàng loạt</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="addSinglePartRow()">+ Thêm 1 mục</button>
-              <span class="muted" style="font-size:0.76rem;">(Bấm vào khung 1 mục rồi nhấn <code>Ctrl+V</code> để dán ảnh đáp án riêng cho mục đó)</span>
-            </div>
-            <div id="fPartsList" style="display:flex; flex-direction:column; gap:10px;"></div>
-          </div>
-        </div>
-
         <div class="quiz-builder-box">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:#166534; margin:0;">
@@ -873,6 +986,34 @@
               </div>
               <div id="fQuizTotalPreview" style="font-size:0.82rem; font-weight:700; color:#166534;"></div>
             </div>
+          </div>
+        </div>
+
+        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:#92400e; margin:0;">
+              <input type="checkbox" id="fPartsEnabled" onchange="togglePartsBuilderUI()" style="width:auto;" />
+              ✍️ Chia phần nộp Tự luận (Tách lẻ câu hoặc Giao nhiều đề tự luận nộp riêng)
+            </label>
+          </div>
+          <div class="muted" style="font-size:0.77rem; margin-top:4px;">
+            Học sinh chọn từng câu tự luận (VD: Câu 15, Câu 16...) hoặc từng mã đề tự luận (VD: Đề 1, Đề 2...) để nộp ảnh riêng và chỉ mở xem đáp án của đúng phần đã nộp.
+          </div>
+          <div id="fPartsBuilderBody" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px solid #fde68a;">
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; background:#fff; border:1px solid #fde68a; border-radius:10px; padding:8px 10px;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="setPartsQuickPreset('CAU')">📝 Tách lẻ câu (Câu ...)</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="setPartsQuickPreset('DE')">📚 Nhiều đề tự luận (Đề ...)</button>
+              <span style="font-size:0.78rem; font-weight:600; color:#78350f; margin-left:4px;">Tiền tố:</span>
+              <input type="text" id="fPartsQuickPrefix" value="Câu " placeholder="Câu hoặc Đề " style="width:76px; padding:4px 7px; font-size:0.82rem;" />
+              <span style="font-size:0.78rem; font-weight:600; color:#78350f;">Từ số:</span>
+              <input type="number" id="fPartsQuickStart" value="1" min="1" max="200" style="width:58px; padding:4px 7px; font-size:0.82rem;" />
+              <span style="font-size:0.78rem; font-weight:600; color:#78350f;">Số lượng:</span>
+              <input type="number" id="fPartsQuickCount" value="4" min="1" max="30" style="width:58px; padding:4px 7px; font-size:0.82rem;" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="quickGenerateParts()">+ Tạo hàng loạt</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="addSinglePartRow()">+ Thêm 1 mục</button>
+            </div>
+            <div class="muted" style="font-size:0.76rem; margin-bottom:8px;">Mẹo: Bấm vào khung 1 mục rồi nhấn <code>Ctrl+V</code> để dán nhanh ảnh đáp án riêng cho câu/đề đó.</div>
+            <div id="fPartsList" style="display:flex; flex-direction:column; gap:10px;"></div>
           </div>
         </div>
 
@@ -961,17 +1102,65 @@
     ];
 
     window.addEventListener("DOMContentLoaded", () => {
-      const cfgUrl = (window.SYSTEM_CONFIG && window.SYSTEM_CONFIG.WEB_APP_URL) || "";
-      const savedUrl = localStorage.getItem("STUDENT_SUBMIT_API_URL") || "";
+      const cfgUrl = ((window.SYSTEM_CONFIG && window.SYSTEM_CONFIG.WEB_APP_URL) || "").trim();
+      const savedUrl = (localStorage.getItem("STUDENT_SUBMIT_API_URL") || "").trim();
       API_URL = (cfgUrl || savedUrl).trim();
       document.getElementById("loginApiInput").value = API_URL;
+      updateLoginConnectionUI(cfgUrl, API_URL);
 
       const savedPin = sessionStorage.getItem("TEACHER_SESSION_PIN");
       if (API_URL && savedPin) {
         TEACHER_PIN = savedPin;
         loginWithSavedSession();
+      } else if (API_URL) {
+        setTimeout(() => {
+          const pinEl = document.getElementById("pinInput");
+          if (pinEl) pinEl.focus();
+        }, 50);
       }
     });
+
+    function updateLoginConnectionUI(cfgUrl, activeUrl) {
+      const badge = document.getElementById("loginConnBadge");
+      const text = document.getElementById("loginConnText");
+      const adv = document.getElementById("loginApiAdvanced");
+      const toggleBtn = document.getElementById("loginApiToggleBtn");
+      if (!badge || !text || !adv) return;
+
+      if (activeUrl && activeUrl.startsWith("http")) {
+        badge.classList.remove("warn");
+        text.textContent = cfgUrl ? "Đã kết nối config.js" : "Đã lưu kết nối máy chủ";
+        adv.classList.add("hidden");
+        if (toggleBtn) toggleBtn.textContent = "Đổi máy chủ Web App";
+      } else {
+        badge.classList.add("warn");
+        text.textContent = "Chưa có link Web App";
+        adv.classList.remove("hidden");
+        if (toggleBtn) toggleBtn.textContent = "Thu gọn";
+      }
+    }
+
+    function toggleLoginApiBox() {
+      const adv = document.getElementById("loginApiAdvanced");
+      const toggleBtn = document.getElementById("loginApiToggleBtn");
+      if (!adv) return;
+      const isHidden = adv.classList.toggle("hidden");
+      if (toggleBtn) toggleBtn.textContent = isHidden ? "Đổi máy chủ Web App" : "Thu gọn";
+      if (!isHidden) {
+        const apiEl = document.getElementById("loginApiInput");
+        if (apiEl) apiEl.focus();
+      }
+    }
+
+    function togglePinVisibility() {
+      const pinEl = document.getElementById("pinInput");
+      const btn = document.getElementById("pinToggleBtn");
+      if (!pinEl) return;
+      const show = pinEl.type === "password";
+      pinEl.type = show ? "text" : "password";
+      if (btn) btn.textContent = show ? "🙈" : "👁️";
+      pinEl.focus();
+    }
 
     async function loginWithSavedSession() {
       try {
@@ -983,23 +1172,30 @@
     }
 
     async function loginTeacher() {
-      const url = document.getElementById("loginApiInput").value.trim();
+      const cfgUrl = ((window.SYSTEM_CONFIG && window.SYSTEM_CONFIG.WEB_APP_URL) || "").trim();
+      const inputUrl = document.getElementById("loginApiInput").value.trim();
+      const url = inputUrl || cfgUrl;
       const pin = document.getElementById("pinInput").value.trim();
       const errEl = document.getElementById("loginErr");
       errEl.textContent = "";
 
       if (!url.startsWith("http")) {
-        errEl.textContent = "Vui lòng nhập đường link Web App Google Apps Script hợp lệ.";
+        document.getElementById("loginApiAdvanced").classList.remove("hidden");
+        const toggleBtn = document.getElementById("loginApiToggleBtn");
+        if (toggleBtn) toggleBtn.textContent = "Thu gọn";
+        errEl.textContent = "Chưa có đường link Web App Google Apps Script hợp lệ.";
         return;
       }
       if (!pin) {
         errEl.textContent = "Vui lòng nhập mã PIN giáo viên.";
+        document.getElementById("pinInput").focus();
         return;
       }
 
       API_URL = url;
       TEACHER_PIN = pin;
       localStorage.setItem("STUDENT_SUBMIT_API_URL", url);
+      updateLoginConnectionUI(cfgUrl, url);
 
       const btn = document.getElementById("loginBtn");
       btn.disabled = true;
@@ -1030,7 +1226,14 @@
       document.getElementById("refreshBtn").classList.add("hidden");
       document.getElementById("logoutBtn").classList.add("hidden");
       document.getElementById("loginView").classList.remove("hidden");
-      document.getElementById("pinInput").value = "";
+      const pinEl = document.getElementById("pinInput");
+      pinEl.value = "";
+      pinEl.type = "password";
+      const toggleBtn = document.getElementById("pinToggleBtn");
+      if (toggleBtn) toggleBtn.textContent = "👁️";
+      const errEl = document.getElementById("loginErr");
+      if (errEl) errEl.textContent = "";
+      pinEl.focus();
     }
 
     async function apiGet(params) {
@@ -1969,14 +2172,32 @@
       togglePartsBuilderUI();
     }
 
+    function setPartsQuickPreset(mode) {
+      const prefixEl = document.getElementById("fPartsQuickPrefix");
+      const startEl = document.getElementById("fPartsQuickStart");
+      const countEl = document.getElementById("fPartsQuickCount");
+      if (!prefixEl || !startEl || !countEl) return;
+      if (mode === "DE") {
+        prefixEl.value = "Đề ";
+        startEl.value = "1";
+        countEl.value = "4";
+      } else {
+        prefixEl.value = "Câu ";
+        if (!startEl.value) startEl.value = "1";
+        if (!countEl.value) countEl.value = "4";
+      }
+    }
+
     function quickGenerateParts() {
       const prefix = document.getElementById("fPartsQuickPrefix").value || "Câu ";
+      const startNum = Math.max(1, Number(document.getElementById("fPartsQuickStart").value) || 1);
       const count = Math.max(1, Math.min(30, Number(document.getElementById("fPartsQuickCount").value) || 4));
-      for (let i = 1; i <= count; i++) {
-        const name = prefix + i;
+      for (let offset = 0; offset < count; offset++) {
+        const num = startNum + offset;
+        const name = prefix + num;
         if (!EDIT_PARTS.some((p) => p.ten.toLowerCase() === name.trim().toLowerCase())) {
           EDIT_PARTS.push({
-            id: `part_${Date.now()}_${i}`,
+            id: `part_${Date.now()}_${num}`,
             ten: name.trim(),
             moTa: "",
             thangDiem: "",
@@ -1990,10 +2211,19 @@
     }
 
     function addSinglePartRow() {
-      const idx = EDIT_PARTS.length + 1;
+      const prefixEl = document.getElementById("fPartsQuickPrefix");
+      const defPrefix = (prefixEl && prefixEl.value) ? prefixEl.value : "Câu ";
+      let nextName = defPrefix.trim() ? `${defPrefix}${EDIT_PARTS.length + 1}` : `Câu ${EDIT_PARTS.length + 1}`;
+      if (EDIT_PARTS.length > 0) {
+        const last = String(EDIT_PARTS[EDIT_PARTS.length - 1].ten || "").trim();
+        const m = last.match(/^(.*?)(\d+)$/);
+        if (m) {
+          nextName = `${m[1]}${Number(m[2]) + 1}`;
+        }
+      }
       EDIT_PARTS.push({
-        id: `part_${Date.now()}_${idx}`,
-        ten: `Câu ${idx}`,
+        id: `part_${Date.now()}_${EDIT_PARTS.length + 1}`,
+        ten: nextName.trim(),
         moTa: "",
         thangDiem: "",
         dapAnText: "",
