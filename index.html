@@ -865,7 +865,8 @@
       </section>
 
       <!-- NÚT NỘP BÀI -->
-      <section class="card">
+      <section class="card" id="submitCard">
+        <div id="submitPendingNotice" class="status-banner warning hidden" style="margin-top:0; margin-bottom:10px;"></div>
         <button type="submit" id="submitBtn" class="btn-primary">
           <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1192,26 +1193,124 @@
         .filter((item) => item.images.length > 0 || item.text.trim() !== "");
     }
 
+    function doesAssignmentRequireAllParts(bt) {
+      const parts = (bt && Array.isArray(bt.phanMuc)) ? bt.phanMuc : [];
+      if (parts.length === 0) return false;
+      if (parts.some((p) => String(p.id || "").includes("oneof_"))) return false;
+      if (parts.some((p) => String(p.id || "").includes("reqall_"))) return true;
+      const allLooksLikeDe = parts.every((p) => /^(?:đề|mã\s*đề)\b/i.test(String(p.ten || "").trim()));
+      return !allLooksLikeDe;
+    }
+
+    function getPartCompletionState(bt) {
+      const targetBt = bt || getSelectedAssignment();
+      const parts = (targetBt && Array.isArray(targetBt.phanMuc)) ? targetBt.phanMuc : [];
+      const drafted = getDraftedPartItems(targetBt);
+      const draftSet = new Set(drafted.map((d) => d.ten));
+      const missingParts = [];
+      let completedCount = 0;
+
+      parts.forEach((p) => {
+        const hasDraft = draftSet.has(p.ten);
+        const alreadySubmitted = Boolean(SUBMITTED_PARTS_MAP[p.ten]);
+        if (hasDraft || alreadySubmitted) {
+          completedCount++;
+        } else {
+          missingParts.push(p.ten);
+        }
+      });
+
+      return {
+        parts,
+        drafted,
+        missingParts,
+        completedCount,
+        totalCount: parts.length,
+        requireAll: doesAssignmentRequireAllParts(targetBt)
+      };
+    }
+
     function refreshSubmitButtonLabel(bt) {
       const targetBt = bt || getSelectedAssignment();
+      const btn = document.getElementById("submitBtn");
       const btnTxt = document.getElementById("submitBtnText");
-      if (!btnTxt) return;
+      const pendingBox = document.getElementById("submitPendingNotice");
+      if (!btnTxt || !btn) return;
+
       const parts = (targetBt && Array.isArray(targetBt.phanMuc)) ? targetBt.phanMuc : [];
       if (parts.length === 0) {
+        btn.classList.remove("hidden");
+        if (pendingBox) {
+          pendingBox.classList.add("hidden");
+          pendingBox.innerHTML = "";
+        }
         btnTxt.textContent = "Nộp Bài Làm Ngay";
         return;
       }
-      const drafted = getDraftedPartItems(targetBt);
-      if (drafted.length > 0) {
+
+      const st = getPartCompletionState(targetBt);
+      const drafted = st.drafted;
+      const allSubmittedAlready = st.missingParts.length === 0 && drafted.length === 0;
+      const quizEnabled = Boolean(targetBt && targetBt.phieuCauHinh && targetBt.phieuCauHinh.enabled);
+      const hasQuiz = quizEnabled && hasAnyStudentQuizAnswer();
+
+      let showBtn = false;
+      if (st.requireAll) {
+        showBtn = st.missingParts.length === 0 && (drafted.length > 0 || hasQuiz);
+      } else {
+        showBtn = drafted.length > 0 || hasQuiz;
+      }
+
+      btn.classList.toggle("hidden", !showBtn);
+
+      if (showBtn) {
+        if (pendingBox) {
+          pendingBox.classList.add("hidden");
+          pendingBox.innerHTML = "";
+        }
         const names = drafted.length <= 3
           ? drafted.map((d) => d.ten).join(", ")
           : `${drafted.length} phần`;
         const totalImgs = drafted.reduce((s, d) => s + d.images.length, 0);
-        btnTxt.textContent = `Nộp Bài Ngay (${names}${totalImgs ? ` • ${totalImgs} ảnh` : ""})`;
+        btnTxt.textContent = st.requireAll
+          ? `✅ Đã đủ ${st.completedCount}/${st.totalCount} phần — Nộp Bài Ngay (${totalImgs} ảnh)`
+          : `Nộp Bài Ngay (${names}${totalImgs ? ` • ${totalImgs} ảnh` : ""})`;
+      } else if (pendingBox) {
+        pendingBox.classList.remove("hidden", "warning", "info", "success");
+        if (allSubmittedAlready) {
+          pendingBox.classList.add("success");
+          pendingBox.innerHTML = targetBt.choPhepNopLai === "CO"
+            ? `✅ <strong>Em đã nộp đủ ${st.totalCount}/${st.totalCount} phần.</strong> Nếu muốn nộp bổ sung/thay thế, hãy chọn phần cần sửa và chụp ảnh mới.`
+            : `✅ <strong>Em đã hoàn thành nộp đủ ${st.totalCount}/${st.totalCount} phần của bài tập này.</strong>`;
+        } else if (st.requireAll) {
+          pendingBox.classList.add("warning");
+          const nextMissing = st.missingParts[0];
+          const missTxt = st.missingParts.map((m) => `<strong>${escapeHtml(m)}</strong>`).join(", ");
+          pendingBox.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <div>⏳ <strong>Đã xong ${st.completedCount}/${st.totalCount} phần tự luận</strong> — Nút Nộp bài chỉ hiện sau khi chụp/làm đủ tất cả các phần.</div>
+                <div style="margin-top:4px; font-size:0.84rem;">Còn thiếu (${st.missingParts.length}): ${missTxt}</div>
+              </div>
+              <button type="button" class="btn-secondary" style="padding:7px 12px; font-size:0.84rem; background:#fff; border-color:#f59e0b; color:#92400e;"
+                      onclick="jumpToPartForCapture('${escapeHtml(nextMissing)}')">
+                👉 Chụp tiếp [${escapeHtml(nextMissing)}]
+              </button>
+            </div>`;
+        } else {
+          pendingBox.classList.add("info");
+          pendingBox.innerHTML = `👆 Em hãy chọn <strong>Đề / Phần</strong> mình làm ở Bước 3 rồi chụp ảnh — nút Nộp bài sẽ tự hiện ngay.`;
+        }
+      }
+    }
+
+    function jumpToPartForCapture(partName) {
+      if (!partName) return;
+      if (SELECTED_PART_NAME === partName) {
+        const wrap = document.getElementById("essayInputContainer");
+        if (wrap) wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } else {
-        btnTxt.textContent = SELECTED_PART_NAME
-          ? `Chụp / gõ bài cho [${SELECTED_PART_NAME}] để nộp`
-          : "👆 Chọn Câu / Đề & chụp ảnh để nộp 1 lần";
+        selectSubmissionPart(partName);
       }
     }
 
@@ -1330,10 +1429,11 @@
       }).join("");
 
       const drafted = getDraftedPartItems(bt);
+      const st = getPartCompletionState(bt);
       const draftSummaryHtml = drafted.length > 0
         ? `<div class="part-draft-summary">
              <span>✅ Đã ghi nhận sẵn <strong>${drafted.length} phần</strong>: ${drafted.map((d) => `<strong>${escapeHtml(d.ten)}</strong> (${d.images.length} ảnh)`).join(" • ")}</span>
-             <span>Chọn câu khác để chụp tiếp hoặc bấm <strong>Nộp bài</strong> bên dưới!</span>
+             <span>${(st.requireAll && st.missingParts.length > 0) ? `Còn thiếu <strong>${st.missingParts.length} phần</strong> (${st.missingParts.map((m) => escapeHtml(m)).join(", ")})` : "Đã sẵn sàng bấm Nộp bài bên dưới!"}</span>
            </div>`
         : "";
 
@@ -2057,7 +2157,13 @@
       const hasQuizAns = quizEnabled && hasAnyStudentQuizAnswer();
 
       if (hasParts) {
-        const drafted = getDraftedPartItems(bt);
+        const st = getPartCompletionState(bt);
+        const drafted = st.drafted;
+        if (st.requireAll && st.missingParts.length > 0) {
+          alert(`Em cần chụp ảnh / làm đủ tất cả các phần mới có thể nộp bài. Còn thiếu: ${st.missingParts.join(", ")}.`);
+          jumpToPartForCapture(st.missingParts[0]);
+          return;
+        }
         if (drafted.length === 0) {
           const partBox = document.getElementById("partSelectorSection");
           if (partBox) partBox.scrollIntoView({ behavior: "smooth", block: "center" });

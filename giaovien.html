@@ -1027,6 +1027,10 @@
               <button type="button" class="btn btn-outline btn-sm" onclick="quickGenerateParts()">+ Tạo hàng loạt</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="addSinglePartRow()">+ Thêm 1 mục</button>
             </div>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.82rem; font-weight:600; color:#78350f; cursor:pointer; margin:0 0 8px;">
+              <input type="checkbox" id="fPartsRequireAll" checked style="width:auto;" />
+              Bắt buộc HS chụp/làm đủ tất cả các phần lẻ mới hiện nút Nộp bài (Tắt nếu giao nhiều Đề để mỗi HS chọn 1 đề)
+            </label>
             <div class="muted" style="font-size:0.76rem; margin-bottom:8px;">Mẹo: Bấm vào khung 1 mục rồi nhấn <code>Ctrl+V</code> để dán nhanh ảnh đáp án riêng cho câu/đề đó.</div>
             <div id="fPartsList" style="display:flex; flex-direction:column; gap:10px;"></div>
           </div>
@@ -2175,7 +2179,7 @@
       const raw = (a && Array.isArray(a.phanMuc)) ? a.phanMuc : [];
       ACTIVE_PART_PASTE_IDX = -1;
       EDIT_PARTS = raw.map((p, i) => ({
-        id: p.id || `part_${Date.now()}_${i}`,
+        id: String(p.id || `part_${Date.now()}_${i}`).replace(/^(?:reqall_|oneof_)+/g, ""),
         ten: p.ten || `Mục ${i + 1}`,
         moTa: p.moTa || "",
         thangDiem: p.thangDiem || "",
@@ -2183,6 +2187,18 @@
         dapAnFiles: Array.isArray(p.dapAnFiles) ? p.dapAnFiles.map((x) => Object.assign({}, x)) : [],
         pendingFiles: []
       }));
+      const reqChk = document.getElementById("fPartsRequireAll");
+      if (reqChk) {
+        if (raw.some((p) => String(p.id || "").includes("oneof_"))) {
+          reqChk.checked = false;
+        } else if (raw.some((p) => String(p.id || "").includes("reqall_"))) {
+          reqChk.checked = true;
+        } else if (raw.length > 0 && raw.every((p) => /^(?:đề|mã\s*đề)\b/i.test(String(p.ten || "").trim()))) {
+          reqChk.checked = false;
+        } else {
+          reqChk.checked = true;
+        }
+      }
       document.getElementById("fPartsEnabled").checked = EDIT_PARTS.length > 0;
       togglePartsBuilderUI();
     }
@@ -2191,15 +2207,18 @@
       const prefixEl = document.getElementById("fPartsQuickPrefix");
       const startEl = document.getElementById("fPartsQuickStart");
       const countEl = document.getElementById("fPartsQuickCount");
+      const reqChk = document.getElementById("fPartsRequireAll");
       if (!prefixEl || !startEl || !countEl) return;
       if (mode === "DE") {
         prefixEl.value = "Đề ";
         startEl.value = "1";
         countEl.value = "4";
+        if (reqChk) reqChk.checked = false;
       } else {
         prefixEl.value = "Câu ";
         if (!startEl.value) startEl.value = "1";
         if (!countEl.value) countEl.value = "4";
+        if (reqChk) reqChk.checked = true;
       }
     }
 
@@ -2981,14 +3000,18 @@
         choXemNhanXet: document.getElementById("fChoXemNhanXet").value,
         cauHinhPhieu: collectQuizBuilderPayload(),
         phanMuc: document.getElementById("fPartsEnabled").checked
-          ? EDIT_PARTS.filter((p) => String(p.ten || "").trim() !== "").map((p) => ({
-              id: p.id,
-              ten: p.ten.trim(),
-              moTa: (p.moTa || "").trim(),
-              thangDiem: (p.thangDiem || "").trim(),
-              dapAnText: p.dapAnText || "",
-              dapAnFiles: p.dapAnFiles || []
-            }))
+          ? EDIT_PARTS.filter((p) => String(p.ten || "").trim() !== "").map((p, idx) => {
+              const reqAll = document.getElementById("fPartsRequireAll") ? document.getElementById("fPartsRequireAll").checked : true;
+              const cleanId = String(p.id || `part_${idx + 1}`).replace(/^(?:reqall_|oneof_)+/g, "");
+              return {
+                id: idx === 0 ? `${reqAll ? "reqall_" : "oneof_"}${cleanId}` : cleanId,
+                ten: p.ten.trim(),
+                moTa: (p.moTa || "").trim(),
+                thangDiem: (p.thangDiem || "").trim(),
+                dapAnText: p.dapAnText || "",
+                dapAnFiles: p.dapAnFiles || []
+              };
+            })
           : []
       };
 
@@ -3041,8 +3064,10 @@
               }
               needResaveAfterUpload = true;
             }
+            const reqAll = document.getElementById("fPartsRequireAll") ? document.getElementById("fPartsRequireAll").checked : true;
+            const cleanId = String(pt.id || `part_${pIdx + 1}`).replace(/^(?:reqall_|oneof_)+/g, "");
             finalParts.push({
-              id: pt.id,
+              id: finalParts.length === 0 ? `${reqAll ? "reqall_" : "oneof_"}${cleanId}` : cleanId,
               ten: pt.ten.trim(),
               moTa: (pt.moTa || "").trim(),
               thangDiem: (pt.thangDiem || "").trim(),
