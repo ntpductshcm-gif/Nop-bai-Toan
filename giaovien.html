@@ -937,51 +937,66 @@
             </div>
 
             <!-- Phần I -->
-            <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                <strong style="font-size:0.88rem; color:#1e3a8a;">Phần I: Trắc nghiệm nhiều lựa chọn (A, B, C, D)</strong>
-                <div style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
+            <div id="fP1Card" style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; margin:0; font-size:0.88rem; font-weight:700; color:#1e3a8a;">
+                  <input type="checkbox" id="fP1Enabled" checked style="width:auto;" onchange="toggleQuizPartUI(1)" />
+                  Phần I: Trắc nghiệm nhiều lựa chọn (A, B, C, D)
+                </label>
+                <div id="fP1Meta" style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
                   Số câu: <input type="number" id="fP1Count" min="0" max="60" value="12" style="width:68px; padding:4px 8px;" onchange="rebuildQuizGrids()" />
                   Điểm/câu: <input type="number" id="fP1Point" step="0.05" min="0" value="0.25" style="width:74px; padding:4px 8px;" oninput="updateQuizTotalPreview()" />
                 </div>
               </div>
-              <input type="text" id="fP1Quick" placeholder="Nhập nhanh đáp án (VD: ABCDABCD... hoặc 1A 2C 3B 4D...) rồi gõ hoặc bấm nút bên dưới" style="font-size:0.84rem;" oninput="applyP1QuickInput()" />
-              <div id="fP1Grid" class="qkey-grid"></div>
+              <div id="fP1Body" style="margin-top:6px;">
+                <input type="text" id="fP1Quick" placeholder="Nhập nhanh đáp án (VD: ABCDABCD... hoặc 1A 2C 3B 4D...) rồi gõ hoặc bấm nút bên dưới" style="font-size:0.84rem;" oninput="applyP1QuickInput()" />
+                <div id="fP1Grid" class="qkey-grid"></div>
+              </div>
             </div>
 
             <!-- Phần II -->
-            <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                <strong style="font-size:0.88rem; color:#1e3a8a;">Phần II: Trắc nghiệm Đúng/Sai (tự tính lũy tiến 0.1 - 0.25 - 0.5 - 1.0)</strong>
-                <div style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
+            <div id="fP2Card" style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; margin:0; font-size:0.88rem; font-weight:700; color:#1e3a8a;">
+                  <input type="checkbox" id="fP2Enabled" checked style="width:auto;" onchange="toggleQuizPartUI(2)" />
+                  Phần II: Trắc nghiệm Đúng/Sai (tự tính lũy tiến 0.1 - 0.25 - 0.5 - 1.0)
+                </label>
+                <div id="fP2Meta" style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
                   Số câu: <input type="number" id="fP2Count" min="0" max="20" value="4" style="width:68px; padding:4px 8px;" onchange="rebuildQuizGrids()" />
                   Điểm tối đa/câu: <input type="number" id="fP2Point" step="0.1" min="0" value="1.0" style="width:74px; padding:4px 8px;" oninput="updateQuizTotalPreview()" />
                 </div>
               </div>
-              <input type="text" id="fP2Quick" placeholder="Nhập nhanh (VD: 1:DSDS 2:SSDD... hoặc ĐSĐS SSĐĐ...) hoặc bấm chọn từng ý bên dưới" style="font-size:0.84rem;" oninput="applyP2QuickInput()" />
-              <div id="fP2Grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px; margin-top:6px;"></div>
+              <div id="fP2Body" style="margin-top:6px;">
+                <input type="text" id="fP2Quick" placeholder="Nhập nhanh (VD: 1:DSDS 2:SSDD... hoặc ĐSĐS SSĐĐ...) hoặc bấm chọn từng ý bên dưới" style="font-size:0.84rem;" oninput="applyP2QuickInput()" />
+                <div id="fP2Grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px; margin-top:6px;"></div>
+              </div>
             </div>
 
             <!-- Phần III -->
-            <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                <strong style="font-size:0.88rem; color:#1e3a8a;">Phần III: Trả lời ngắn (khớp cả 0,5 = 0.5 = 1/2; nhiều ĐA cách dấu |)</strong>
-                <div style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
+            <div id="fP3Card" style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; margin:0; font-size:0.88rem; font-weight:700; color:#1e3a8a;">
+                  <input type="checkbox" id="fP3Enabled" checked style="width:auto;" onchange="toggleQuizPartUI(3)" />
+                  Phần III: Trả lời ngắn (khớp cả 0,5 = 0.5 = 1/2; nhiều ĐA cách dấu |)
+                </label>
+                <div id="fP3Meta" style="display:flex; gap:8px; align-items:center; font-size:0.82rem;">
                   Số câu: <input type="number" id="fP3Count" min="0" max="30" value="6" style="width:68px; padding:4px 8px;" onchange="rebuildQuizGrids()" />
                   Điểm/câu: <input type="number" id="fP3Point" step="0.05" min="0" value="0.5" style="width:74px; padding:4px 8px;" oninput="updateQuizTotalPreview()" />
                 </div>
               </div>
-              <input type="text" id="fP3Quick" placeholder="Nhập nhanh ngăn cách dấu ; (VD: 12,5; -3; 1/2; 2025)" style="font-size:0.84rem;" oninput="applyP3QuickInput()" />
-              <div id="fP3Grid" class="qkey-grid"></div>
+              <div id="fP3Body" style="margin-top:6px;">
+                <input type="text" id="fP3Quick" placeholder="Nhập nhanh ngăn cách dấu ; (VD: 12,5; -3; 1/2; 2025)" style="font-size:0.84rem;" oninput="applyP3QuickInput()" />
+                <div id="fP3Grid" class="qkey-grid"></div>
+              </div>
             </div>
 
             <!-- Phần IV & Tổng -->
-            <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-              <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; cursor:pointer; margin:0;">
-                <input type="checkbox" id="fP4Enabled" checked style="width:auto;" onchange="updateQuizTotalPreview()" />
+            <div id="fP4Card" style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <label style="display:flex; align-items:center; gap:7px; font-size:0.86rem; font-weight:700; color:#1e3a8a; cursor:pointer; margin:0;">
+                <input type="checkbox" id="fP4Enabled" checked style="width:auto;" onchange="toggleQuizPartUI(4)" />
                 Phần IV: Tự luận (HS chụp ảnh / gõ lời giải bên dưới)
               </label>
-              <div style="display:flex; align-items:center; gap:8px; font-size:0.82rem;">
+              <div id="fP4ScoreWrap" style="display:flex; align-items:center; gap:8px; font-size:0.82rem;">
                 Điểm Tự luận: <input type="number" id="fP4MaxScore" step="0.5" min="0" value="0" style="width:74px; padding:4px 8px;" oninput="updateQuizTotalPreview()" />
               </div>
               <div id="fQuizTotalPreview" style="font-size:0.82rem; font-weight:700; color:#166534;"></div>
@@ -2330,22 +2345,69 @@
     function toggleQuizBuilderUI() {
       const enabled = document.getElementById("fQuizEnabled").checked;
       document.getElementById("fQuizBuilderBody").classList.toggle("hidden", !enabled);
-      if (enabled) rebuildQuizGrids();
+      if (enabled) {
+        syncAllQuizPartCardsUI();
+        rebuildQuizGrids();
+      }
+    }
+
+    function syncAllQuizPartCardsUI() {
+      const defaults = { 1: 12, 2: 4, 3: 6 };
+      [1, 2, 3].forEach((n) => {
+        const chk = document.getElementById(`fP${n}Enabled`);
+        const on = chk ? chk.checked : true;
+        const body = document.getElementById(`fP${n}Body`);
+        const meta = document.getElementById(`fP${n}Meta`);
+        const card = document.getElementById(`fP${n}Card`);
+        if (body) body.classList.toggle("hidden", !on);
+        if (meta) meta.classList.toggle("hidden", !on);
+        if (card) card.style.opacity = on ? "1" : "0.72";
+        if (on) {
+          const cntEl = document.getElementById(`fP${n}Count`);
+          if (cntEl && Number(cntEl.value || 0) <= 0) {
+            cntEl.value = defaults[n];
+          }
+        }
+      });
+      const p4On = document.getElementById("fP4Enabled").checked;
+      const p4Wrap = document.getElementById("fP4ScoreWrap");
+      const p4Card = document.getElementById("fP4Card");
+      if (p4Wrap) p4Wrap.classList.toggle("hidden", !p4On);
+      if (p4Card) p4Card.style.opacity = p4On ? "1" : "0.78";
+    }
+
+    function toggleQuizPartUI(partNum) {
+      syncAllQuizPartCardsUI();
+      if (partNum >= 1 && partNum <= 3) {
+        rebuildQuizGrids();
+      } else {
+        updateQuizTotalPreview();
+      }
     }
 
     function loadQuizBuilderFromAssignment(a) {
       const q = (a && a.cauHinhPhieu) || {};
       const enabled = Boolean(q.enabled);
+      const isFresh = !a || !a.cauHinhPhieu || q.enabled === undefined;
       document.getElementById("fQuizEnabled").checked = enabled;
       document.getElementById("fQuizAutoGrade").checked = q.autoGradeOnSubmit !== false;
       document.getElementById("fQuizShowScore").checked = q.showScoreToStudent !== false;
-      document.getElementById("fP1Count").value = (q.p1 && q.p1.count !== undefined) ? q.p1.count : 12;
+
+      const p1On = isFresh ? true : (q.p1 ? (q.p1.enabled !== undefined ? Boolean(q.p1.enabled) : Number(q.p1.count || 0) > 0) : false);
+      const p2On = isFresh ? true : (q.p2 ? (q.p2.enabled !== undefined ? Boolean(q.p2.enabled) : Number(q.p2.count || 0) > 0) : false);
+      const p3On = isFresh ? true : (q.p3 ? (q.p3.enabled !== undefined ? Boolean(q.p3.enabled) : Number(q.p3.count || 0) > 0) : false);
+      const p4On = isFresh ? true : !(q.p4 && q.p4.enabled === false);
+
+      document.getElementById("fP1Enabled").checked = p1On;
+      document.getElementById("fP1Count").value = (q.p1 && q.p1.count !== undefined && Number(q.p1.count) > 0) ? q.p1.count : 12;
       document.getElementById("fP1Point").value = (q.p1 && q.p1.pointPerQ !== undefined) ? q.p1.pointPerQ : 0.25;
-      document.getElementById("fP2Count").value = (q.p2 && q.p2.count !== undefined) ? q.p2.count : 4;
+      document.getElementById("fP2Enabled").checked = p2On;
+      document.getElementById("fP2Count").value = (q.p2 && q.p2.count !== undefined && Number(q.p2.count) > 0) ? q.p2.count : 4;
       document.getElementById("fP2Point").value = (q.p2 && q.p2.pointPerQ !== undefined) ? q.p2.pointPerQ : 1.0;
-      document.getElementById("fP3Count").value = (q.p3 && q.p3.count !== undefined) ? q.p3.count : 6;
+      document.getElementById("fP3Enabled").checked = p3On;
+      document.getElementById("fP3Count").value = (q.p3 && q.p3.count !== undefined && Number(q.p3.count) > 0) ? q.p3.count : 6;
       document.getElementById("fP3Point").value = (q.p3 && q.p3.pointPerQ !== undefined) ? q.p3.pointPerQ : 0.5;
-      document.getElementById("fP4Enabled").checked = !(q.p4 && q.p4.enabled === false);
+      document.getElementById("fP4Enabled").checked = p4On;
       document.getElementById("fP4MaxScore").value = (q.p4 && q.p4.maxScore !== undefined) ? q.p4.maxScore : 0;
 
       QUIZ_BUILDER_STATE = {
@@ -2363,13 +2425,21 @@
       document.getElementById("fQuizEnabled").checked = true;
       document.getElementById("fQuizAutoGrade").checked = q.autoGradeOnSubmit !== false;
       document.getElementById("fQuizShowScore").checked = q.showScoreToStudent !== false;
-      document.getElementById("fP1Count").value = (q.p1 && q.p1.count !== undefined) ? q.p1.count : 0;
+      const p1On = q.p1 ? (q.p1.enabled !== undefined ? Boolean(q.p1.enabled) : Number(q.p1.count || 0) > 0) : false;
+      const p2On = q.p2 ? (q.p2.enabled !== undefined ? Boolean(q.p2.enabled) : Number(q.p2.count || 0) > 0) : false;
+      const p3On = q.p3 ? (q.p3.enabled !== undefined ? Boolean(q.p3.enabled) : Number(q.p3.count || 0) > 0) : false;
+      const p4On = !(q.p4 && q.p4.enabled === false);
+
+      document.getElementById("fP1Enabled").checked = p1On;
+      document.getElementById("fP1Count").value = (q.p1 && q.p1.count !== undefined && Number(q.p1.count) > 0) ? q.p1.count : 12;
       document.getElementById("fP1Point").value = (q.p1 && q.p1.pointPerQ !== undefined) ? q.p1.pointPerQ : 0.25;
-      document.getElementById("fP2Count").value = (q.p2 && q.p2.count !== undefined) ? q.p2.count : 0;
+      document.getElementById("fP2Enabled").checked = p2On;
+      document.getElementById("fP2Count").value = (q.p2 && q.p2.count !== undefined && Number(q.p2.count) > 0) ? q.p2.count : 4;
       document.getElementById("fP2Point").value = (q.p2 && q.p2.pointPerQ !== undefined) ? q.p2.pointPerQ : 1.0;
-      document.getElementById("fP3Count").value = (q.p3 && q.p3.count !== undefined) ? q.p3.count : 0;
+      document.getElementById("fP3Enabled").checked = p3On;
+      document.getElementById("fP3Count").value = (q.p3 && q.p3.count !== undefined && Number(q.p3.count) > 0) ? q.p3.count : 6;
       document.getElementById("fP3Point").value = (q.p3 && q.p3.pointPerQ !== undefined) ? q.p3.pointPerQ : 0.5;
-      document.getElementById("fP4Enabled").checked = !(q.p4 && q.p4.enabled === false);
+      document.getElementById("fP4Enabled").checked = p4On;
       document.getElementById("fP4MaxScore").value = (q.p4 && q.p4.maxScore !== undefined) ? q.p4.maxScore : 0;
 
       QUIZ_BUILDER_STATE = {
@@ -2406,11 +2476,11 @@
     }
 
     function downloadQuizTemplateCsv() {
-      const c1 = Number(document.getElementById("fP1Count").value) || 12;
+      const c1 = document.getElementById("fP1Enabled").checked ? (Number(document.getElementById("fP1Count").value) || 0) : 0;
       const p1 = Number(document.getElementById("fP1Point").value) || 0.25;
-      const c2 = Number(document.getElementById("fP2Count").value) || 4;
+      const c2 = document.getElementById("fP2Enabled").checked ? (Number(document.getElementById("fP2Count").value) || 0) : 0;
       const p2 = Number(document.getElementById("fP2Point").value) || 1.0;
-      const c3 = Number(document.getElementById("fP3Count").value) || 6;
+      const c3 = document.getElementById("fP3Enabled").checked ? (Number(document.getElementById("fP3Count").value) || 0) : 0;
       const p3 = Number(document.getElementById("fP3Point").value) || 0.5;
       const p4 = document.getElementById("fP4Enabled").checked ? (Number(document.getElementById("fP4MaxScore").value) || 0) : 0;
 
@@ -2655,48 +2725,68 @@
     }
 
     function updateQuizTotalPreview() {
-      const c1 = Number(document.getElementById("fP1Count").value) || 0;
-      const p1 = Number(document.getElementById("fP1Point").value) || 0;
-      const c2 = Number(document.getElementById("fP2Count").value) || 0;
-      const p2 = Number(document.getElementById("fP2Point").value) || 0;
-      const c3 = Number(document.getElementById("fP3Count").value) || 0;
-      const p3 = Number(document.getElementById("fP3Point").value) || 0;
+      const p1On = document.getElementById("fP1Enabled").checked;
+      const p2On = document.getElementById("fP2Enabled").checked;
+      const p3On = document.getElementById("fP3Enabled").checked;
       const p4On = document.getElementById("fP4Enabled").checked;
+
+      const c1 = p1On ? (Number(document.getElementById("fP1Count").value) || 0) : 0;
+      const p1 = Number(document.getElementById("fP1Point").value) || 0;
+      const c2 = p2On ? (Number(document.getElementById("fP2Count").value) || 0) : 0;
+      const p2 = Number(document.getElementById("fP2Point").value) || 0;
+      const c3 = p3On ? (Number(document.getElementById("fP3Count").value) || 0) : 0;
+      const p3 = Number(document.getElementById("fP3Point").value) || 0;
       const p4 = p4On ? (Number(document.getElementById("fP4MaxScore").value) || 0) : 0;
 
       const s1 = Math.round(c1 * p1 * 100) / 100;
       const s2 = Math.round(c2 * p2 * 100) / 100;
       const s3 = Math.round(c3 * p3 * 100) / 100;
       const tot = Math.round((s1 + s2 + s3 + p4) * 100) / 100;
-      document.getElementById("fQuizTotalPreview").textContent =
-        `Tổng: P.I(${s1}) + P.II(${s2}) + P.III(${s3})${p4On ? ` + P.IV(${p4})` : ""} = ${tot}đ`;
+      const partsTxt = [
+        p1On ? `P.I(${s1})` : "",
+        p2On ? `P.II(${s2})` : "",
+        p3On ? `P.III(${s3})` : "",
+        p4On ? `P.IV(${p4})` : ""
+      ].filter(Boolean).join(" + ") || "Chưa bật phần nào";
+      document.getElementById("fQuizTotalPreview").textContent = `Tổng: ${partsTxt} = ${tot}đ`;
     }
 
     function collectQuizBuilderPayload() {
       const enabled = document.getElementById("fQuizEnabled").checked;
       if (!enabled) return { enabled: false };
+      const p1On = document.getElementById("fP1Enabled").checked;
+      const p2On = document.getElementById("fP2Enabled").checked;
+      const p3On = document.getElementById("fP3Enabled").checked;
+      const p4On = document.getElementById("fP4Enabled").checked;
+      const c1 = p1On ? (Number(document.getElementById("fP1Count").value) || 0) : 0;
+      const c2 = p2On ? (Number(document.getElementById("fP2Count").value) || 0) : 0;
+      const c3 = p3On ? (Number(document.getElementById("fP3Count").value) || 0) : 0;
+
       return {
         enabled: true,
         autoGradeOnSubmit: document.getElementById("fQuizAutoGrade").checked,
         showScoreToStudent: document.getElementById("fQuizShowScore").checked,
         p1: {
-          count: Number(document.getElementById("fP1Count").value) || 0,
+          enabled: p1On,
+          count: c1,
           pointPerQ: Number(document.getElementById("fP1Point").value) || 0,
-          answers: QUIZ_BUILDER_STATE.p1.slice()
+          answers: p1On ? QUIZ_BUILDER_STATE.p1.slice(0, c1) : []
         },
         p2: {
-          count: Number(document.getElementById("fP2Count").value) || 0,
+          enabled: p2On,
+          count: c2,
           pointPerQ: Number(document.getElementById("fP2Point").value) || 0,
-          answers: QUIZ_BUILDER_STATE.p2.map((r) => r.slice())
+          answers: p2On ? QUIZ_BUILDER_STATE.p2.slice(0, c2).map((r) => r.slice()) : []
         },
         p3: {
-          count: Number(document.getElementById("fP3Count").value) || 0,
+          enabled: p3On,
+          count: c3,
           pointPerQ: Number(document.getElementById("fP3Point").value) || 0,
-          answers: QUIZ_BUILDER_STATE.p3.slice()
+          answers: p3On ? QUIZ_BUILDER_STATE.p3.slice(0, c3) : []
         },
         p4: {
-          enabled: document.getElementById("fP4Enabled").checked,
-          maxScore: Number(document.getElementById("fP4MaxScore").value) || 0
+          enabled: p4On,
+          maxScore: p4On ? (Number(document.getElementById("fP4MaxScore").value) || 0) : 0
         }
       };
     }

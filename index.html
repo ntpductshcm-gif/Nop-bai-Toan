@@ -1148,14 +1148,15 @@
       if (!essaySec) return;
 
       const qEnabled = Boolean(bt && bt.phieuCauHinh && bt.phieuCauHinh.enabled);
+      const p4DisabledByQuiz = Boolean(qEnabled && bt.phieuCauHinh.p4 && bt.phieuCauHinh.p4.enabled === false);
       const parts = (bt && Array.isArray(bt.phanMuc)) ? bt.phanMuc : [];
       const hasParts = parts.length > 0;
       const imgVisible = imgSec && !imgSec.classList.contains("hidden");
       const txtVisible = txtSec && !txtSec.classList.contains("hidden");
-      const anyEssayInput = hasParts || imgVisible || txtVisible;
+      const anyEssayInput = hasParts || (!p4DisabledByQuiz && (imgVisible || txtVisible));
 
       essaySec.classList.toggle("hidden", !anyEssayInput);
-      essaySec.classList.toggle("essay-block-active", Boolean(qEnabled || hasParts));
+      essaySec.classList.toggle("essay-block-active", Boolean(anyEssayInput && (qEnabled || hasParts)));
 
       if (essayHeader) {
         const showHeader = Boolean(qEnabled || hasParts);
@@ -1795,13 +1796,14 @@
 
       const textVal = document.getElementById("textAnswer").value.trim();
       const quizEnabled = Boolean(bt.phieuCauHinh && bt.phieuCauHinh.enabled);
+      const essayEnabledInForm = hasParts || !(quizEnabled && bt.phieuCauHinh.p4 && bt.phieuCauHinh.p4.enabled === false);
       const hasQuizAns = quizEnabled && hasAnyStudentQuizAnswer();
 
-      if (bt.yeuCauAnh === "CO" && SELECTED_IMAGES.length === 0) {
+      if (essayEnabledInForm && bt.yeuCauAnh === "CO" && SELECTED_IMAGES.length === 0) {
         alert("Bài tập này bắt buộc phải chụp/chọn ít nhất 1 ảnh bài làm.");
         return;
       }
-      if (bt.yeuCauVanBan === "CO" && !textVal) {
+      if (essayEnabledInForm && bt.yeuCauVanBan === "CO" && !textVal) {
         alert("Bài tập này bắt buộc phải nhập nội dung câu trả lời.");
         return;
       }
