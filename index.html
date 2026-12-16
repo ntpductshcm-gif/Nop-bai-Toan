@@ -791,6 +791,8 @@
           <!-- Chọn Câu / Đề Tự luận riêng (hiện khi GV chia mục cho Tự luận) -->
           <div id="partSelectorSection" class="hidden" style="margin-bottom:14px;"></div>
 
+          <!-- Khu vực nhập tự luận (ẩn khi chưa chọn câu/đề ở bài tập có chia mục) -->
+          <div id="essayInputContainer">
           <!-- Ảnh bài viết tay -->
           <div id="imageSection">
           <label class="field-label">
@@ -838,6 +840,7 @@
           </label>
           <textarea id="textAnswer" placeholder="Em có thể gõ đáp án, lời giải hoặc ghi chú gửi thầy/cô tại đây..." oninput="updateCharCount()"></textarea>
           <div class="muted" style="text-align:right; margin-top:4px;"><span id="charCount">0</span> ký tự</div>
+        </div>
         </div>
         </div>
       </section>
@@ -1139,10 +1142,12 @@
 
     function updateEssaySectionLayout(bt) {
       const essaySec = document.getElementById("essaySection");
+      const essayInputWrap = document.getElementById("essayInputContainer");
       const essayHeader = document.getElementById("essayHeader");
       const essayHeaderText = document.getElementById("essayHeaderText");
       const essayHeaderSub = document.getElementById("essayHeaderSub");
       const imgSec = document.getElementById("imageSection");
+      const imgLabel = document.getElementById("imageSectionLabel");
       const txtSec = document.getElementById("textSection");
       const partSec = document.getElementById("partSelectorSection");
       if (!essaySec) return;
@@ -1154,9 +1159,26 @@
       const imgVisible = imgSec && !imgSec.classList.contains("hidden");
       const txtVisible = txtSec && !txtSec.classList.contains("hidden");
       const anyEssayInput = hasParts || (!p4DisabledByQuiz && (imgVisible || txtVisible));
+      const showEssayInputs = !hasParts || Boolean(SELECTED_PART_NAME);
 
       essaySec.classList.toggle("hidden", !anyEssayInput);
       essaySec.classList.toggle("essay-block-active", Boolean(anyEssayInput && (qEnabled || hasParts)));
+      if (essayInputWrap) {
+        essayInputWrap.classList.toggle("hidden", !showEssayInputs || (p4DisabledByQuiz && !hasParts));
+      }
+
+      if (imgLabel) {
+        if (hasParts && SELECTED_PART_NAME) {
+          imgLabel.textContent = `Ảnh chụp bài làm tự luận cho [${SELECTED_PART_NAME}]`;
+        } else if (hasParts) {
+          imgLabel.textContent = "Ảnh chụp bài làm tự luận";
+        } else if (qEnabled) {
+          const p4On = !(bt.phieuCauHinh.p4 && bt.phieuCauHinh.p4.enabled === false);
+          imgLabel.textContent = p4On ? "Ảnh chụp bài làm viết tay (Phần IV)" : "Ảnh chụp bài làm viết tay";
+        } else {
+          imgLabel.textContent = "Ảnh chụp bài làm viết tay";
+        }
+      }
 
       if (essayHeader) {
         const showHeader = Boolean(qEnabled || hasParts);
@@ -1166,7 +1188,7 @@
         }
         if (essayHeaderSub) {
           essayHeaderSub.textContent = hasParts
-            ? (SELECTED_PART_NAME ? `Đang chọn: ${SELECTED_PART_NAME}` : "Nộp riêng từng câu / từng đề")
+            ? (SELECTED_PART_NAME ? `Đang chọn: ${SELECTED_PART_NAME}` : "Chạm vào 1 câu / đề để mở khung gửi bài")
             : "";
         }
       }
@@ -1177,6 +1199,7 @@
       const box = document.getElementById("partSelectorSection");
       const btnTxt = document.getElementById("submitBtnText");
       const parts = (bt && Array.isArray(bt.phanMuc)) ? bt.phanMuc : [];
+      const qEnabled = Boolean(bt && bt.phieuCauHinh && bt.phieuCauHinh.enabled);
 
       if (parts.length === 0) {
         SELECTED_PART_NAME = "";
@@ -1187,12 +1210,13 @@
         return;
       }
 
-      if (!SELECTED_PART_NAME || !parts.some((p) => p.ten === SELECTED_PART_NAME)) {
-        const firstUnsub = parts.find((p) => !SUBMITTED_PARTS_MAP[p.ten]);
-        SELECTED_PART_NAME = firstUnsub ? firstUnsub.ten : parts[0].ten;
+      if (SELECTED_PART_NAME && !parts.some((p) => p.ten === SELECTED_PART_NAME)) {
+        SELECTED_PART_NAME = "";
       }
 
-      const activePart = parts.find((p) => p.ten === SELECTED_PART_NAME) || parts[0];
+      const activePart = SELECTED_PART_NAME
+        ? (parts.find((p) => p.ten === SELECTED_PART_NAME) || null)
+        : null;
       const cardsHtml = parts.map((p) => {
         const isAct = p.ten === SELECTED_PART_NAME ? "active" : "";
         const subInfo = SUBMITTED_PARTS_MAP[p.ten];
@@ -1207,29 +1231,46 @@
           </button>`;
       }).join("");
 
-      const partDescHtml = (activePart && activePart.moTa)
-        ? `<div style="margin-top:8px; padding:7px 10px; background:#fff; border:1px solid #fde68a; border-radius:8px; font-size:0.84rem; color:#78350f;">
-             <strong>📌 Yêu cầu riêng (${escapeHtml(activePart.ten)}):</strong> ${escapeHtml(activePart.moTa)}
-           </div>`
-        : "";
+      let partNoticeHtml = "";
+      if (!activePart) {
+        partNoticeHtml = `
+          <div style="margin-top:10px; padding:10px 12px; background:#fff; border:1.5px dashed #f59e0b; border-radius:10px; font-size:0.86rem; color:#92400e; text-align:center;">
+            👆 <strong>Chưa chọn câu / đề:</strong> Em hãy bấm vào một <strong>Câu</strong> hoặc <strong>Đề</strong> ở trên để mở khung chụp ảnh / gửi bài làm.
+          </div>`;
+      } else if (activePart.moTa) {
+        partNoticeHtml = `
+          <div style="margin-top:8px; padding:7px 10px; background:#fff; border:1px solid #fde68a; border-radius:8px; font-size:0.84rem; color:#78350f;">
+            <strong>📌 Yêu cầu riêng (${escapeHtml(activePart.ten)}):</strong> ${escapeHtml(activePart.moTa)}
+          </div>`;
+      }
 
       box.innerHTML = `
         <div class="part-picker-box">
           <div style="font-weight:700; color:#92400e; font-size:0.89rem;">
-            🗂️ Chọn Câu hoặc Đề Tự luận cần nộp (nộp riêng &amp; xem đáp án riêng từng phần):
+            🗂️ Chọn Câu hoặc Đề Tự luận cần nộp (bấm chọn mới mở khung chụp / gửi ảnh):
           </div>
           <div class="part-picker-grid">${cardsHtml}</div>
-          ${partDescHtml}
+          ${partNoticeHtml}
         </div>`;
       box.classList.remove("hidden");
-      if (btnTxt) btnTxt.textContent = `Nộp Tự Luận [${SELECTED_PART_NAME}]`;
+      if (btnTxt) {
+        btnTxt.textContent = SELECTED_PART_NAME
+          ? `Nộp Tự Luận [${SELECTED_PART_NAME}]`
+          : "👆 Chọn Câu / Đề ở trên để nộp";
+      }
       updateEssaySectionLayout(bt);
     }
 
     function selectSubmissionPart(partName) {
-      SELECTED_PART_NAME = partName;
+      SELECTED_PART_NAME = (SELECTED_PART_NAME === partName) ? "" : partName;
       renderPartSelector(getSelectedAssignment());
       checkStudentStatusNow();
+      if (SELECTED_PART_NAME) {
+        const wrap = document.getElementById("essayInputContainer");
+        if (wrap) {
+          setTimeout(() => wrap.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
+        }
+      }
     }
 
     function renderStudentQuizSheet(bt) {
@@ -1785,7 +1826,9 @@
 
       const hasParts = Boolean(bt.phanMuc && bt.phanMuc.length > 0);
       if (hasParts && !SELECTED_PART_NAME) {
-        alert("Vui lòng chọn Mục / Phần cần nộp trước khi gửi bài.");
+        const partBox = document.getElementById("partSelectorSection");
+        if (partBox) partBox.scrollIntoView({ behavior: "smooth", block: "center" });
+        alert("Vui lòng bấm chọn một Câu hoặc Đề cần nộp ở Bước 3 trước khi gửi bài.");
         return;
       }
 
@@ -2251,12 +2294,8 @@
       document.getElementById("textAnswer").value = "";
       updateCharCount();
       const bt = getSelectedAssignment();
-      if (bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0 && LAST_SUBMITTED_CONTEXT && LAST_SUBMITTED_CONTEXT.mucNop) {
-        const parts = bt.phanMuc;
-        const curIdx = parts.findIndex((p) => p.ten === LAST_SUBMITTED_CONTEXT.mucNop);
-        if (curIdx !== -1 && curIdx + 1 < parts.length) {
-          SELECTED_PART_NAME = parts[curIdx + 1].ten;
-        }
+      if (bt && Array.isArray(bt.phanMuc) && bt.phanMuc.length > 0) {
+        SELECTED_PART_NAME = "";
         renderPartSelector(bt);
       }
       renderStudentQuizSheet(bt);
